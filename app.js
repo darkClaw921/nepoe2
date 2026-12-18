@@ -306,6 +306,7 @@ function refresh() {
   by("undo").disabled = !past.length;
   by("redo").disabled = !future.length;
   write("poe-draft", state);
+  window.Planner?.treeChanged();
   draw();
 }
 by("effects").onclick = () => {
@@ -339,7 +340,13 @@ by("undo").onclick = () => historyMove(past, future);
 by("redo").onclick = () => historyMove(future, past);
 hero.onchange = () => {
   record();
-  state = { hero: hero.value, asc: "", ids: [], attrs: {} };
+  state = {
+    hero: hero.value,
+    asc: "",
+    ids: [],
+    attrs: {},
+    loadout: state.loadout?.example ? undefined : state.loadout,
+  };
   init();
   home();
   aside.classList.remove("open");
@@ -1037,11 +1044,14 @@ by("library").onclick = library;
 by("save").onclick = () => {
   modal("Сохранить билд", "Копия останется в этом браузере.");
   const input = document.createElement("input");
-  input.value =
-    (state.character || classes[state.hero].name) +
-    " · " +
-    state.ids.length +
-    " ум.";
+  const character = state.character || classes[state.hero].name;
+  const kit = state.loadout;
+  const gem = window.BUILD_DB?.gems[kit?.skills?.[kit.main]?.id];
+  input.value = (
+    gem?.en
+      ? `${character} · ${gem.ru || gem.en} · ур. ${kit.level}`
+      : `${character} · ${state.ids.length} пасс. ум.`
+  ).slice(0, 60);
   input.maxLength = 60;
   body.append(input);
   const submit = button(
@@ -1062,8 +1072,15 @@ by("save").onclick = () => {
   };
   input.select();
 };
-const encode = () => btoa(JSON.stringify({ ...state, character: undefined }));
+const encode = () =>
+  btoa(
+    JSON.stringify({ ...state, character: undefined }).replace(
+      /[\u007f-\uffff]/g,
+      (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
+    ),
+  );
 function decode(code) {
+  if (code.length > 500000) throw Error();
   const s = JSON.parse(atob(code.split("#").pop()));
   if (
     typeof s.hero !== "string" ||
@@ -1079,7 +1096,13 @@ function decode(code) {
     Object.values(s.attrs).some((a) => ![0, 1, 2].includes(a))
   )
     throw Error();
-  return s;
+  return {
+    hero: s.hero,
+    asc: s.asc,
+    ids: s.ids,
+    attrs: s.attrs,
+    loadout: s.loadout,
+  };
 }
 by("share").onclick = () => {
   modal(

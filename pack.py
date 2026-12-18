@@ -17,6 +17,10 @@ html = html.replace(
     '<link rel="stylesheet" href="style.css" />',
     "<style>" + Path("style.css").read_text() + "</style>",
 )
+html = html.replace(
+    '<link rel="stylesheet" href="assets/build.css" />',
+    "<style>" + Path("assets/build.css").read_text() + "</style>",
+)
 for script in (
     "assets/tree.js",
     "app.js",
@@ -25,11 +29,28 @@ for script in (
     "assets/qrcode.js",
     "console-sync.js",
     "loot.js",
+    "assets/build-model.js",
+    "assets/build-import.js",
+    "assets/build-ui.js",
+    "assets/build-results.js",
+    "assets/build-craft.js",
+    "assets/build-picker.js",
+    "assets/build.js",
     "trade.js",
 ):
     source = Path(script).read_text().replace("</script", r"<\/script")
     if script == "assets/qrcode.js":
         source = "/*" + Path("assets/qrcode.LICENSE.txt").read_text() + "*/\n" + source
+    if script == "assets/build-model.js":
+        source = (
+            Path("assets/build-data.js").read_text().replace("</script", r"<\/script")
+            + source
+        )
+        engine = Path("assets/pob-engine.js").read_text()
+        notice = Path("assets/pob.LICENSE.txt").read_text().replace("*/", "* /")
+        source = (
+            "/*" + notice + "*/\nwindow.inlineEngine=" + json.dumps(engine) + ";\n"
+        ).replace("</script", r"<\/script") + source
     if script == "app.js":
         source = "window.inlineAssets=" + json.dumps(images) + ";\n" + source
     html = html.replace(

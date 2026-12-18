@@ -36,7 +36,7 @@ files.update(
     {
         "/assets/" + p.name: p
         for p in (ROOT / "assets").iterdir()
-        if p.suffix in (".js", ".webp", ".png")
+        if p.suffix in (".js", ".css", ".webp", ".png", ".txt")
     }
 )
 files["/"] = ROOT / "index.html"
@@ -316,6 +316,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send({}, 404)
             passive = char["passives"]
             result = summary(char)
+            # Only equipped items and links needed by the builder. No inventory or stash.
+            for key in ("equipment", "skills", "jewels"):
+                if isinstance(char.get(key), list):
+                    result[key] = char[key]
             result["passives"] = {
                 k: passive.get(k)
                 for k in ("hashes", "specialisations", "skill_overrides")

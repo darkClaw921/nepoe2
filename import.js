@@ -58,6 +58,7 @@
       attrs,
       sets,
       version: spec.getAttribute("treeVersion"),
+      equipmentData: window.BuildImport.extractPoB(doc),
     };
   }
   function fromJson(raw) {
@@ -101,6 +102,7 @@
       attrs,
       sets,
       plan,
+      equipmentData: window.BuildImport.extractJson(c),
     };
   }
   async function parse(text) {
@@ -173,9 +175,22 @@
     parent.append(el);
     return el;
   }
-  function previewImport(data) {
-    if (!data.ids.length && !Object.values(data.sets).some((a) => a.length))
-      throw Error("Список навыков пуст.");
+  async function previewImport(data) {
+    await window.BuildImport.convert(data);
+    if (!dialog.open) return;
+    const hasKit = Object.values(data.loadouts || {}).some(
+      (plan) => Object.keys(plan.gear).length || plan.skills.length,
+    );
+    if (
+      !hasKit &&
+      !data.ids.length &&
+      !Object.values(data.sets).some((a) => a.length)
+    )
+      throw Error(
+        data.missed?.length
+          ? "Не удалось распознать предметы и умения. Проверьте выбранный набор и версию игры."
+          : "Список навыков пуст.",
+      );
     if (data.ids.length > 6000) throw Error("Слишком много узлов.");
     modal("Проверка импорта");
     field(
@@ -196,7 +211,37 @@
     for (const key of Object.keys(data.sets))
       set.add(new Option("Набор " + key, key));
     set.add(new Option("Только общие узлы", ""));
+    if (data.weaponSet && data.sets[data.weaponSet])
+      set.value = String(data.weaponSet);
+    if (
+      hasKit &&
+      !data.loadout.skills.length &&
+      !Object.keys(data.loadout.gear).length
+    ) {
+      const equipped = Object.keys(data.loadouts).find(
+        (key) => Object.keys(data.loadouts[key].gear).length,
+      );
+      if (equipped && data.sets[equipped]) set.value = equipped;
+    }
     set.parentElement.hidden = !Object.keys(data.sets).length;
+    let include, description;
+    if (hasKit) {
+      const label = field("label", body);
+      description = field("span", label);
+      include = field("input", label);
+      include.type = "checkbox";
+      label.className = "bp-include";
+      include.checked = true;
+      include.onchange = update;
+    }
+    if (data.missed?.length)
+      field(
+        "p",
+        body,
+        "Пропущено или распознано частично — " +
+          data.missed.slice(0, 14).join(", ") +
+          ".",
+      );
     const report = field("p");
     const row = actions();
     button(row, "Назад", openImport);
@@ -212,13 +257,32 @@
         home();
         aside.classList.remove("open");
         dialog.close();
-        toast("Дерево загружено. Отменить можно стрелкой назад.");
+        toast(
+          include?.checked && !include.disabled
+            ? by("build").hidden
+              ? "Билд импортирован. Откройте «Билды» для расчёта."
+              : "Билд импортирован."
+            : "Дерево загружено. Отменить можно стрелкой назад.",
+        );
       },
       "gold",
     );
     function update() {
       chosen = null;
       apply.disabled = true;
+      const kit = data.loadouts?.[set.value] || data.loadout;
+      if (include) {
+        const gearCount = Object.keys(kit.gear).length;
+        const skillCount = kit.skills.length;
+        include.disabled = !gearCount && !skillCount;
+        description.textContent = include.disabled
+          ? "В этом наборе нет предметов и умений."
+          : "Импортировать предметы (" +
+            gearCount +
+            ") и умения (" +
+            skillCount +
+            ")";
+      }
       if (!hero.value) {
         report.textContent = "Класс не указан в файле. Выберите его из списка.";
         return;
@@ -254,7 +318,15 @@
         field("summary", details, "Пропущенные узлы");
         for (const item of result.skipped) field("div", details, item);
       }
-      if (count > 0 && count <= 150) {
+      const withKit = include?.checked && !include.disabled;
+      if ((count > 0 || withKit) && count <= 150) {
+        if (withKit) result.state.loadout = kit;
+        else if (state.loadout) result.state.loadout = state.loadout;
+        else if (data.level)
+          result.state.loadout = {
+            ...BuildKit.blank(),
+            level: BuildKit.int(data.level, 1, 100),
+          };
         chosen = result.state;
         apply.disabled = false;
       }
@@ -338,7 +410,7 @@
           try {
             const c = await post("import", { sid, name: sel.value });
             if (session === sid) {
-              previewImport(fromJson(c));
+              await previewImport(fromJson(c));
               disconnect();
             }
           } catch (err) {
@@ -379,7 +451,7 @@
     field(
       "p",
       help,
-      "В Path of Building 2 откройте Import/Export Build и войдите через Authorize with Path of Exile. Выберите персонажа и импортируйте дерево через Passive Tree and Jewels. В разделе экспорта нажмите Generate, затем Copy. Вставьте код в поле выше.",
+      "В Path of Building 2 откройте Import/Export Build и войдите через Authorize with Path of Exile. Выберите персонажа и импортируйте дерево через Passive Tree and Jewels, затем предметы и умения через Items and Skills. В разделе экспорта нажмите Generate, затем Copy. Вставьте код в поле выше.",
     );
     const error = field("div");
     error.className = "importError";
@@ -394,7 +466,7 @@
           const f = file.files[0];
           if (f?.size > maxBytes) throw Error("Файл превышает 6 МБ.");
           const data = await parse(f ? await f.text() : input.value);
-          if (input.isConnected && dialog.open) previewImport(data);
+          if (input.isConnected && dialog.open) await previewImport(data);
         } catch (err) {
           error.textContent = /^[А-ЯЁ]/.test(err.message)
             ? err.message

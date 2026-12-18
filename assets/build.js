@@ -1,0 +1,596 @@
+// The tree owns the save/history. The workbench and comparison are previews only.
+(() => {
+  const K = BuildKit,
+    U = BuildUI,
+    R = BuildResults,
+    C = BuildCraft,
+    P = BuildPicker;
+  const { e, btn, tabs, name, asset } = U;
+  const root = by("build");
+  let view =
+    new URLSearchParams(location.search).get("tab") === "craft"
+      ? "craft"
+      : "plan";
+  let plan,
+    craft,
+    pinned,
+    opened = false,
+    available = false,
+    fileEngine;
+  let releaseTimer,
+    worker,
+    engineUrl,
+    ready = false,
+    busy = null,
+    serial = 0,
+    queue = [],
+    timer,
+    timeout,
+    failure = "",
+    current,
+    preview;
+  const cache = new Map();
+  function shutdown() {
+    if (worker) worker.terminate();
+    if (engineUrl) URL.revokeObjectURL(engineUrl);
+    worker = null;
+    engineUrl = null;
+    busy = null;
+    ready = false;
+    clearTimeout(timeout);
+  }
+  function failed(reason) {
+    console.warn("PoB 2", reason);
+    failure = String(reason).slice(0, 500);
+    shutdown();
+    if (opened) paint();
+  }
+  function startEngine() {
+    if (worker || failure) return;
+    try {
+      if (window.inlineEngine)
+        engineUrl = URL.createObjectURL(
+          new Blob([window.inlineEngine], { type: "text/javascript" }),
+        );
+      worker = new Worker(engineUrl || "assets/pob-engine.js");
+      timeout = setTimeout(() => failed("Время ожидания истекло."), 90000);
+      worker.onerror = (event) =>
+        failed(event.message || "Не удалось открыть файл расчётов.");
+      worker.onmessage = ({ data }) => {
+        clearTimeout(timeout);
+        if (data.ready) {
+          ready = true;
+          next();
+          return;
+        }
+        if (busy?.row && busy.id === data.id) {
+          busy.row.result = data.result;
+          busy.row.error = !!data.failure;
+          busy = null;
+          next();
+          return;
+        }
+        if (!busy || data.failure) {
+          if (data.id == null || busy?.id === data.id)
+            failed(data.failure || "Нет данных расчёта.");
+          return;
+        }
+        if (data.id !== busy.id) return;
+        cache.set(busy.key, data.result);
+        if (cache.size > 12) cache.delete(cache.keys().next().value);
+        busy = null;
+        next();
+      };
+    } catch (err) {
+      failed(err.message);
+    }
+  }
+  function next() {
+    if (!opened || failure || !plan) return;
+    while (queue.length && !queue[0].row && cache.has(queue[0].key))
+      queue.shift();
+    if (queue.length && ready && !busy) {
+      busy = queue.shift();
+      worker.postMessage(busy);
+      timeout = setTimeout(() => failed("Превышено время расчёта."), 30000);
+    }
+    if (current.impact) paintImpact();
+    else paint();
+  }
+  function job(p, t = state) {
+    const value = K.request(p, t);
+    return { id: ++serial, key: JSON.stringify(value), value };
+  }
+  // Recompute each removal against exactly the same baseline. The deltas include
+  // dependent effects and therefore cannot be summed.
+  function impacts() {
+    if (view !== "details" || !baseResult()) return;
+    if (current.impact) {
+      current.impact = null;
+      queue = [];
+      paintImpact();
+      return;
+    }
+    const rows = [];
+    const add = (label, title, p, t = state) => {
+      const item = job(p, t);
+      const row = { label, title, result: cache.get(item.key) };
+      rows.push(row);
+      if (!row.result) queue.push({ ...item, row });
+    };
+    if (state.ids.length)
+      add("Дерево", "Пассивные умения и самоцветы", plan, {
+        ...state,
+        ids: [],
+        attrs: {},
+      });
+    const g = plan.skills[plan.main];
+    g?.supports.forEach((s, i) => {
+      if (!s.enabled) return;
+      const copy = structuredClone(plan);
+      copy.skills[copy.main].supports[i].enabled = false;
+      add("Поддержка", name(K.gem(s.id)), copy);
+    });
+    plan.skills.forEach((s, i) => {
+      if (!s.enabled || i === plan.main) return;
+      const copy = structuredClone(plan);
+      copy.skills[i].enabled = false;
+      add("Умение", name(K.gem(s.id)), copy);
+    });
+    for (const [slot, x] of Object.entries(plan.gear)) {
+      if (!K.activeSlot(plan, slot, state.ids)) continue;
+      const next = K.replace(plan, slot, null, state.ids);
+      const label =
+        slot === "Weapon 1" && plan.gear["Weapon 2"] && !next.gear["Weapon 2"]
+          ? "Обе руки"
+          : K.slotLabel(slot);
+      add(label, name(K.info(x)), next);
+    }
+    current.impact = rows;
+    if (queue.length && !worker && !failure) startEngine();
+    if (ready) next();
+    paintImpact();
+  }
+  function paintImpact() {
+    const box = by("bpImpact");
+    if (box && baseResult())
+      box.innerHTML = R.impact(plan, baseResult(), current.impact);
+  }
+  function calculate() {
+    clearTimeout(timer);
+    const c =
+      view === "craft" && craft?.item && !C.applyIssue(craft, plan)
+        ? craft
+        : null;
+    preview = c ? K.replace(plan, c.slot, c.item, state.ids) : null;
+    current = { base: job(plan), trial: preview && job(preview) };
+    queue = [current.base, ...(preview ? [current.trial] : [])];
+    if (!worker && !failure && queue.some((j) => !cache.has(j.key)))
+      startEngine();
+    paint();
+    if (!ready || failure) return;
+    timer = setTimeout(next, 65);
+  }
+  const baseResult = () => current && cache.get(current.base.key);
+  function paint() {
+    const el = by("bpSummary"),
+      mini = by("bpMini");
+    if (!el || !opened) return;
+    const base = baseResult(),
+      trial = current?.trial && cache.get(current.trial.key);
+    const chosen = preview || plan,
+      r = preview ? trial : base;
+    const prior = preview && base ? R.data(plan, base) : pinned;
+    const loading = !ready
+      ? "Загружаю Path of Building 2…"
+      : "Считаю показатели…";
+    const message = failure
+      ? `<div class="bp-pad"><h3>Расчёт недоступен</h3><p>Не удалось рассчитать этот вариант. Можно изменить сборку или повторить загрузку.</p>${btn("retry", "Повторить")}<details><summary>Подробности</summary><p>${e(failure)}</p></details></div>`
+      : `<div class="bp-pad bp-loading" role="status">${loading}</div>`;
+    if (base) {
+      R.modes(plan, base);
+      R.granted(plan, base);
+      P.refresh(base);
+    }
+    if (view === "craft" && preview) R.itemStats(craft.slot, trial, base);
+    const shown = !!(r && base);
+    el.innerHTML = shown
+      ? R.summary(chosen, r, prior, !!preview, view, !!pinned)
+      : message;
+    if (mini) {
+      const s = shown && R.data(chosen, r);
+      mini.innerHTML = shown
+        ? `<b>${U.fmt(s.CombinedDPS, 1)} DPS${prior ? R.delta(s.CombinedDPS, prior.CombinedDPS, "", false, true) : ""}</b><span>${U.fmt(s.Life)} здоровья</span><span>Итоги ↓</span>`
+        : failure
+          ? "Расчёт недоступен"
+          : loading;
+    }
+    if (view === "details" && by("bpDetails"))
+      by("bpDetails").innerHTML = shown
+        ? R.details(plan, base, pinned)
+        : message;
+    paintImpact();
+  }
+  function setView(key) {
+    view = key;
+    if (view === "craft" && !craft)
+      craft = C.create("Weapon 1", plan.gear["Weapon 1"]);
+    root.scrollTop = 0;
+    render(true);
+  }
+  function render(fresh = false) {
+    if (!opened || !plan) return;
+    const detailState = new Map(
+      [...root.querySelectorAll("details[id]")].map((el) => [el.id, el.open]),
+    );
+    const before = by("bpModList")?.scrollTop || 0;
+    const focus = document.activeElement?.dataset?.field;
+    const page = {
+      plan: () => U.equipment(plan) + U.skills(plan),
+      craft: () => C.itemCard(craft, plan) + C.picker(craft),
+      config: () => U.config(plan),
+      details: () => '<div id="bpDetails"></div>',
+    }[view]();
+    const views = {
+      plan: "Сборка",
+      craft: "Свойства и крафт",
+      config: "Бой",
+      details: "Расчёты",
+    };
+    const actions =
+      view === "craft"
+        ? btn("pasteItem", "Вставить из игры", craft.slot, "bp-link") +
+          btn("cancel", "← К сборке", "", "bp-link")
+        : `<div class="bp-inline">${plan.example ? '<span class="bp-example">Пример</span>' : btn("example", "Загрузить пример", "", "bp-link")}${btn("blank", "С нуля", "", "bp-link")}</div>` +
+          btn("undo", "↶", "", "bp-history", "Отменить", !past.length) +
+          btn("redo", "↷", "", "bp-history", "Повторить", !future.length);
+    root.innerHTML = `<div class="bp-shell">
+     <div class="bp-top">${tabs("view", views, view)}<div class="bp-actions">${actions}</div></div>
+     <button class="bp-mini" data-act="summary" id="bpMini"></button>
+     <div class="bp-grid bp-view-${view}">${page}<div class="bp-card bp-summary" id="bpSummary"></div></div>
+     <div class="bp-source">Планировщик PoE 2 · <a href="https://poe2db.tw/ru/Modifiers" rel="noopener noreferrer" target="_blank">PoE2DB</a> · <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2" rel="noopener noreferrer" target="_blank">Path of Building Community</a> · Данные и изображения © Grinding Gear Games · Неофициальный проект</div>
+   </div>`;
+    calculate();
+    if (!fresh) {
+      for (const [k, v] of detailState) if (by(k)) by(k).open = v;
+      if (by("bpModList")) by("bpModList").scrollTop = before;
+      if (focus)
+        [...root.querySelectorAll("[data-field]")]
+          .find((el) => el.dataset.field === focus)
+          ?.focus({ preventScroll: true });
+    }
+  }
+  function commit(next, { back = false, example = false } = {}) {
+    record();
+    plan = K.sanitize({ ...next, example });
+    craft = null;
+    state.loadout = plan;
+    write("poe-draft", state);
+    by("undo").disabled = false;
+    by("redo").disabled = true;
+    if (back) setView("plan");
+    else render();
+  }
+  function update(fn) {
+    const next = structuredClone(plan);
+    fn(next, next.skills[next.main]);
+    commit(next);
+  }
+  function treeChanged() {
+    if (!available || !opened) return;
+    const changed = !plan || state.loadout !== plan;
+    if (changed) {
+      plan = state.loadout
+        ? K.sanitize(state.loadout)
+        : K.sanitize(K.starter(state.hero));
+      state.loadout = plan;
+      write("poe-draft", state);
+      craft = null;
+    }
+    if (
+      view === "craft" &&
+      (!craft || !Object.hasOwn(C.chooseSlots(), craft.slot))
+    )
+      craft = C.create("Weapon 1", plan.gear["Weapon 1"]);
+    root.style.setProperty("--bp-hero", 'url("' + asset(state.hero) + '")');
+    render(changed);
+  }
+  async function show() {
+    opened = true;
+    clearTimeout(releaseTimer);
+    try {
+      if (!available) {
+        root.innerHTML =
+          '<div class="bp-loading bp-pad">Открываю каталог предметов и умений…</div>';
+        if (location.protocol === "file:" && !window.inlineEngine) {
+          fileEngine ??= new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = "assets/pob-engine.js";
+            script.onerror = () => {
+              fileEngine = null;
+              reject(
+                Error("Не удалось открыть файл расчётов рядом с index.html."),
+              );
+            };
+            script.onload = resolve;
+            document.head.append(script);
+          });
+        }
+        await Promise.all([BuildImport.load(), fileEngine]);
+        for (const key of ["items", "gems"])
+          document.documentElement.style.setProperty(
+            "--bp-" + key,
+            'url("' + asset("build-" + key) + '")',
+          );
+        available = true;
+      }
+      treeChanged();
+    } catch (err) {
+      console.error(err);
+      root.innerHTML =
+        '<div class="bp-pad"><p>' +
+        e(err.message) +
+        "</p>" +
+        btn("reload", "Попробовать ещё раз") +
+        "</div>";
+    }
+  }
+  function hide() {
+    opened = false;
+    clearTimeout(releaseTimer);
+    if (worker)
+      releaseTimer = setTimeout(() => {
+        if (!opened) shutdown();
+      }, 60000);
+    queue = [];
+    clearTimeout(timer);
+    if (by("buildPicker").open) by("buildPicker").close();
+  }
+  function editSlot(slot, item) {
+    craft = C.create(slot, item);
+    setView("craft");
+  }
+  function pickItem(slot, paste = false) {
+    P.open(
+      "item",
+      plan,
+      baseResult(),
+      slot,
+      (x, target) => editSlot(target || slot, x),
+      paste ? "paste" : "base",
+    );
+  }
+  function click(act, key) {
+    switch (act) {
+      case "reload":
+        return show();
+      case "retry":
+        failure = "";
+        return calculate();
+      case "impact":
+        return impacts();
+      case "summary":
+        return by("bpSummary").scrollIntoView({
+          block: "start",
+          behavior: "smooth",
+        });
+      case "view":
+        return setView(key);
+      case "tree":
+      case "undo":
+      case "redo":
+        return by(act === "tree" ? "treeTab" : act).click();
+      case "example":
+      case "blank": {
+        const example = act === "example";
+        return P.confirm(
+          example ? "Загрузить пример?" : "Начать с нуля?",
+          "Экипировка, умения и условия боя будут заменены. Дерево сохранится. Изменение можно отменить.",
+          example ? "Загрузить" : "Начать",
+          () =>
+            commit(example ? K.starter(state.hero) : K.blank(), {
+              back: true,
+              example,
+            }),
+        );
+      }
+      case "slot":
+        return plan.gear[key] ? editSlot(key, plan.gear[key]) : pickItem(key);
+      case "pickItem":
+      case "pasteItem":
+        return pickItem(key, act === "pasteItem");
+      case "apply": {
+        const issue = C.applyIssue(craft, plan);
+        if (issue) throw Error(issue);
+        const next = K.replace(plan, craft.slot, craft.item, state.ids);
+        const removed = plan.gear["Weapon 2"] && !next.gear["Weapon 2"];
+        commit(next, { back: true });
+        toast(
+          removed
+            ? "Изменения применены. Предмет в левой руке снят."
+            : "Предмет добавлен в сборку.",
+        );
+        return;
+      }
+      case "unequip":
+        return commit(K.replace(plan, key, null, state.ids), { back: true });
+      case "cancel":
+        craft = null;
+        return setView("plan");
+      case "granted": {
+        const [id, level] = key.split(":");
+        return update((next) => {
+          next.main = next.skills.length;
+          next.skills.push(K.skill(id, Number(level)));
+        });
+      }
+      case "pickSkill":
+        return P.open("skill", plan, baseResult(), "", (id) =>
+          update((next) => {
+            next.main = next.skills.length;
+            next.skills.push(
+              K.skill(
+                id,
+                Math.min(
+                  K.gem(id).max,
+                  Math.max(1, Math.round(next.level / 4)),
+                ),
+              ),
+            );
+          }),
+        );
+      case "pickSupport":
+        return P.open("support", plan, baseResult(), "", (id) =>
+          update((_, g) => g.supports.push({ id, enabled: true })),
+        );
+      case "dropSupport":
+        return update((_, g) => g.supports.splice(+key, 1));
+      case "main":
+        if (+key !== plan.main)
+          update((next) => {
+            next.main = +key;
+            next.skills[+key].enabled = true;
+          });
+        return;
+      case "dropSkill":
+        return update((next) => {
+          next.skills.splice(+key, 1);
+          if (+key < next.main) next.main--;
+        });
+      case "pin":
+        pinned = pinned ? null : R.data(plan, baseResult());
+        paint();
+        toast(
+          pinned
+            ? "Показатели запомнены. Меняйте билд и смотрите разницу."
+            : "Сравнение снято.",
+        );
+        return;
+      case "resetConfig":
+        return update((next) => {
+          next.config = K.blank().config;
+          next.quests = false;
+        });
+    }
+    if (view !== "craft") return;
+    const result = C.action(craft, act, key);
+    if (result?.choices)
+      return P.replace(craft, key, result.choices, (n) => {
+        C.action(craft, act, key, n);
+        render();
+      });
+    if (result) {
+      render();
+      if (
+        ["clearSearch", "craftMode", "availability", "runes", "grade"].includes(
+          act,
+        )
+      )
+        by("bpModList").scrollTop = 0;
+      if (act === "runes")
+        by("bpCandidates").scrollIntoView({ block: "nearest" });
+    }
+  }
+  function change(input) {
+    const key = input.dataset.field;
+    if (!key) return;
+    const value = input.type === "checkbox" ? input.checked : input.value;
+    const [k, i] = key.split(":");
+    if (k === "slot") return editSlot(value, plan.gear[value]);
+    if (view === "craft") {
+      if (C.change(craft, key, value)) {
+        render();
+        if (["source", "tag", "sort", "side", "replace"].includes(key))
+          by("bpModList").scrollTop = 0;
+      }
+      return;
+    }
+    if (k === "hero" || k === "asc") {
+      const updateChoice = () => {
+        by(k).value = value;
+        by(k).onchange();
+      };
+      if (state.ids.length) {
+        input.value = state[k];
+        P.confirm(
+          "Изменить " + (k === "hero" ? "класс" : "восхождение") + "?",
+          k === "hero"
+            ? "Выбранные узлы дерева будут сброшены. Предметы и умения вашей сборки сохранятся."
+            : "Недоступные узлы восхождения будут сняты. Действие можно отменить.",
+          "Изменить",
+          updateChoice,
+        );
+      } else updateChoice();
+      return;
+    }
+    update((next, g) => {
+      if (k === "level" || k === "quests") next[k] = value;
+      if (k === "gemLevel") g.level = value;
+      if (k === "gemQuality") g.quality = value;
+      if (k === "set") {
+        g.set = value;
+        g.effect =
+          baseResult()?.modes[(g.active || 1) - 1]?.id || K.gem(g.id).effect;
+      }
+      if (k === "active") {
+        g.active = value;
+        delete g.effect;
+        delete g.set;
+        delete g.part;
+        delete g.stages;
+      }
+      if (["part", "stages", "include", "count"].includes(k)) g[k] = value;
+      if (k === "support") g.supports[i].enabled = value;
+      if (k === "enabled") next.skills[i].enabled = value;
+      if (k === "cfg") {
+        if (value === "" || value === false) delete next.config[i];
+        else next.config[i] = value;
+        if (i === "conditionFullLife" && value)
+          delete next.config.conditionLowLife;
+        if (i === "conditionLowLife" && value)
+          delete next.config.conditionFullLife;
+      }
+    });
+  }
+  root.addEventListener("click", (event) => {
+    const el = event.target.closest("button[data-act]");
+    if (!el || el.disabled) return;
+    try {
+      click(el.dataset.act, el.dataset.key);
+    } catch (err) {
+      toast(err.message);
+    }
+  });
+  root.addEventListener("change", (event) => {
+    try {
+      change(event.target);
+    } catch (err) {
+      toast(err.message);
+      render();
+    }
+  });
+  root.addEventListener("input", (event) => {
+    const el = event.target;
+    if (el.id === "bpModQuery") {
+      craft.q = el.value;
+      C.search(craft);
+    }
+    if (el.type === "range") el.nextElementSibling.value = el.value;
+  });
+  document.addEventListener("keydown", (event) => {
+    if (
+      !opened ||
+      dialog.open ||
+      by("buildPicker").open ||
+      /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)
+    )
+      return;
+    if ((event.ctrlKey || event.metaKey) && event.code === "KeyZ") {
+      event.preventDefault();
+      if (view === "craft") {
+        if (!event.shiftKey) click("undoItem");
+      } else by(event.shiftKey ? "redo" : "undo").click();
+    }
+  });
+  window.Planner = { show, hide, treeChanged };
+})();

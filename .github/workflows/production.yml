@@ -20,14 +20,16 @@ jobs:
       - name: Check sources and build standalone page
         run: |
           for file in *.js assets/*.js; do node --check "$file"; done
-          python3 -m compileall -q *.py
+          python3 -m compileall -q *.py build_tools
+          node test_model.cjs
           python3 pack.py
           test -s PoE2.html
           bash -n deploy/release.sh
-      - name: Test online and offline filter editors
+      - name: Test online and offline editors
         run: |
           python3 -m pip install playwright
           python3 test_loot.py
+          python3 test_build.py
   deploy:
     needs: check
     if: github.repository == 'darkClaw921/nepoe2' && github.ref == 'refs/heads/master'
@@ -50,6 +52,6 @@ jobs:
           opts=(--fail --silent --show-error --retry 3 --max-time 15)
           if [[ -n "$ORIGIN" ]]; then opts+=(--resolve "nepoe2.ru:443:$ORIGIN"); fi
           test "$(curl "${opts[@]}" https://nepoe2.ru/release.txt)" = "$GITHUB_SHA"
-          for path in / /assets/tree.js /assets/loot-data.js /loot.js /assets/qrcode.js; do
+          for path in / /assets/tree.js /assets/loot-data.js /loot.js /assets/qrcode.js /assets/build.js /assets/build.css /assets/build-data.js /assets/pob-engine.js /assets/build-items.webp /assets/build-gems.webp; do
             curl "${opts[@]}" -o /dev/null "https://nepoe2.ru$path"
           done

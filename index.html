@@ -5,6 +5,8 @@
     content="width=device-width,initial-scale=1"
   /><title>PoE II · Планировщик билдов</title
   ><link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="assets/build.css" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2048%2050'%3E%3Cpath%20fill='%2312151d'%20stroke='%23ebc487'%20stroke-width='3'%20d='M24%202%2040%2027%2024%2048%208%2027Z%20M24%2011%2033%2027%2024%2039%2015%2027Z'/%3E%3C/svg%3E" />
   <header>
     <svg
       class="logo"
@@ -21,7 +23,8 @@
     <nav>
       <button aria-pressed="true" id="treeTab">
         Дерево<span> навыков</span></button
-      ><button id="tradeTab" aria-pressed="false">Торговля</button>
+      ><button id="buildTab" aria-pressed="false">Билды</button>
+      <button id="tradeTab" aria-pressed="false">Торговля</button>
       <button id="lootTab" aria-pressed="false">Лут-фильтры</button>
     </nav>
     <div class="fill"></div>
@@ -458,11 +461,13 @@
       </div>
     </div>
   </div>
+  <div id="build" hidden aria-label="Билды"></div>
   <dialog>
     <button id="close" title="Закрыть">×</button>
     <h2></h2>
     <div id="body"></div>
   </dialog>
+  <dialog id="buildPicker" aria-labelledby="bpTitle"></dialog>
   <div id="toast" hidden></div>
   <script src="assets/tree.js"></script>
   <script src="app.js"></script>
@@ -471,5 +476,12 @@
   <script src="assets/qrcode.js"></script>
   <script src="console-sync.js"></script>
   <script src="loot.js"></script>
+  <script src="assets/build-model.js"></script>
+  <script src="assets/build-import.js"></script>
+  <script src="assets/build-ui.js"></script>
+  <script src="assets/build-results.js"></script>
+  <script src="assets/build-craft.js"></script>
+  <script src="assets/build-picker.js"></script>
+  <script src="assets/build.js"></script>
   <script src="trade.js"></script>
 </html>

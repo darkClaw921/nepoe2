@@ -130,13 +130,17 @@
       polling = false;
     }
   }
-  function switchTab(on, loot = false) {
+  function switchTab(on, loot = false, build = false) {
+    by("build").hidden = !build;
+    by("buildTab").setAttribute("aria-pressed", build);
+    if (build) window.Planner.show();
+    else window.Planner.hide();
     by("loot").hidden = !loot;
     by("lootTab").setAttribute("aria-pressed", loot);
     if (loot) openLoot();
     market.hidden = !on;
-    $("main").hidden = on || loot;
-    by("treeTab").setAttribute("aria-pressed", !on && !loot);
+    $("main").hidden = on || loot || build;
+    by("treeTab").setAttribute("aria-pressed", !on && !loot && !build);
     by("tradeTab").setAttribute("aria-pressed", on);
     if (on) {
       if (!initialized && local) {
@@ -147,8 +151,9 @@
       }
       poll();
       render();
-    } else if (!loot) resize();
+    } else if (!loot && !build) resize();
   }
+  by("buildTab").onclick = () => switchTab(false, false, true);
   by("lootTab").onclick = () => switchTab(false, true);
   by("treeTab").onclick = () => switchTab(false);
   by("tradeTab").onclick = () => switchTab(true);
@@ -524,7 +529,13 @@
   load(read("market-filter"));
   showWatches();
 
-  if (new URLSearchParams(location.search).get("tab") === "trade")
+  if (
+    ["build", "builds", "craft"].includes(
+      new URLSearchParams(location.search).get("tab"),
+    )
+  )
+    switchTab(false, false, true);
+  else if (new URLSearchParams(location.search).get("tab") === "trade")
     switchTab(true);
   else if (new URLSearchParams(location.search).get("tab") === "loot")
     switchTab(false, true);
