@@ -232,15 +232,15 @@ const openLoot = (() => {
   function itemKey(kind, base) {
     return JSON.stringify([kind, base.toLowerCase()]);
   }
-  function overrides(f, kind, base) {
+  function overrides(f, kind, base, local) {
     const group = styleGroup(kind, base);
     const patch = groupOverrides(f, group);
     const item = f.items?.[itemKey(itemKind(group), base || kind)];
-    return item ? { ...patch, ...item.patch } : patch;
+    return item || local ? { ...patch, ...local, ...item?.patch } : patch;
   }
   function appearance(f, drop) {
     const original = f.rules[drop.index];
-    const patch = overrides(f, drop.kind, drop.base);
+    const patch = overrides(f, drop.kind, drop.base, original?.localStyle);
     return patch && original?.action !== "Hide"
       ? { ...original, ...patch }
       : original;
@@ -254,11 +254,14 @@ const openLoot = (() => {
     const blocks = [];
     // Base-specific exceptions precede group styles inside the same Show.
     const targets = [
-      ...Object.values(f.items || {}).map(({ kind, base }) => ({
-        kind,
-        base,
-        patch: overrides(f, kind, base),
-      })),
+      ...Object.values(f.items || {}).map(
+        ({ kind, base, patch: itemPatch }) => ({
+          kind,
+          base,
+          itemPatch,
+          patch: groupOverrides(f, styleGroup(kind, base)),
+        }),
+      ),
       ...groups.map((group) => ({
         kind: itemKind(group),
         orbs: group === "Orbs",
@@ -271,7 +274,7 @@ const openLoot = (() => {
     ]) {
       if (r.action === "Show") {
         const exact = r.kind.endsWith(" Orb") ? r.kind : r.base.trim();
-        for (const { kind, base, patch, orbs } of targets) {
+        for (const { kind, base, patch, orbs, itemPatch } of targets) {
           if (
             r.kind !== "All" &&
             !(kind === money && currency(r.kind)) &&
@@ -283,13 +286,20 @@ const openLoot = (() => {
           if (orbs && exact && !exact.includes("Orb")) continue;
           blocks.push(
             block(
-              { ...r, ...patch, kind, base: base || exact },
+              {
+                ...r,
+                ...patch,
+                ...r.localStyle,
+                ...itemPatch,
+                kind,
+                base: base || exact,
+              },
               orbs && !exact,
             ),
           );
         }
       }
-      blocks.push(block(r));
+      blocks.push(block({ ...r, ...r.localStyle }));
     }
     return blocks.join("\n\n") + "\n";
   }
@@ -301,6 +311,47 @@ const openLoot = (() => {
     beam: "Луч света",
   };
   const inputs = {};
+  // The rule editor and the group panel share the same per-base exceptions.
+  function ruleTarget(r, f = filter) {
+    const base = r.kind.endsWith(" Orb") ? r.kind : r.base.trim();
+    let kind = r.kind.endsWith(" Orb") ? money : r.kind;
+    if (base && !groupLabels[kind]) {
+      kind =
+        Object.keys(groupLabels).find((k) => LOOT_BASES[k]?.[base]) || kind;
+    }
+    const key = itemKey(kind, base);
+    const group = groupOverrides(f, styleGroup(kind, base));
+    const item = base ? f.items?.[key] : null;
+    return {
+      kind,
+      base,
+      key,
+      group,
+      item,
+      style: { ...r, ...group, ...r.localStyle, ...item?.patch },
+    };
+  }
+  function changeStyle(patch) {
+    const r = filter.rules[selected];
+    const { kind, base, key, group, item } = ruleTarget(r);
+    if (base && (group || item)) {
+      filter.items = {
+        ...filter.items,
+        [key]: { kind, base, patch: { ...item?.patch, ...patch } },
+      };
+    } else if (group || r.localStyle) {
+      r.localStyle = { ...r.localStyle, ...patch };
+    } else Object.assign(r, patch);
+  }
+  ui("Inherit").onclick = () => {
+    const r = filter.rules[selected];
+    const { key, item } = ruleTarget(r);
+    if (item) delete filter.items[key];
+    delete r.localStyle;
+    simulate = false;
+    save();
+    render();
+  };
   function batchValues() {
     const patch = {};
     for (const [key, { enable, input }] of Object.entries(inputs))
@@ -790,13 +841,15 @@ const openLoot = (() => {
   // Resolve the first matching rule for a representative drop, including overlap.
   function sample(f, r) {
     const kind =
-      r.kind === "All"
-        ? "Rings"
-        : ["Gear", "Equipment"].includes(r.kind)
-          ? "Helmets"
-          : r.kind === "Shields"
-            ? "Tower Shields"
-            : r.kind;
+      r.kind === "All" && r.base.trim()
+        ? ruleTarget(r, f).kind
+        : r.kind === "All"
+          ? "Rings"
+          : ["Gear", "Equipment"].includes(r.kind)
+            ? "Helmets"
+            : r.kind === "Shields"
+              ? "Tower Shields"
+              : r.kind;
     const base =
       r.base.trim() ||
       (kind === "Stackable Currency"
@@ -1059,11 +1112,7 @@ const openLoot = (() => {
       number.textContent = i + 1;
       name.textContent = title(r);
       if (hidden) name.style.textDecoration = "line-through";
-      else
-        paint(name, {
-          ...r,
-          ...overrides(filter, r.kind, r.base),
-        });
+      else paint(name, ruleTarget(r).style);
       info.textContent = [
         r.kind === "All" || currency(r.kind)
           ? category
@@ -1109,7 +1158,7 @@ const openLoot = (() => {
     ["Алый", "#aa1010", "#fff1d3", "#ff452c"],
   ]) {
     const b = button(ui("Palettes"), label, () => {
-      Object.assign(filter.rules[selected], { text, bg, border });
+      changeStyle({ text, bg, border });
       simulate = false;
       save();
       render();
@@ -1141,7 +1190,22 @@ const openLoot = (() => {
     const r = filter.rules[selected];
     ui("Heading").textContent = title(r);
     ui("Style").hidden = r.action === "Hide";
-    ui("SizeValue").textContent = r.size;
+    const { style, item, group } = ruleTarget(r);
+    const custom = !!(item || r.localStyle);
+    ui("Inheritance").hidden = !group && !custom;
+    ui("StyleSource").textContent = custom
+      ? item
+        ? "Свой стиль предмета"
+        : "Свой стиль правила"
+      : "Стиль группы · правки применятся к выбранному " +
+        (r.kind.endsWith(" Orb") || r.base.trim() ? "предмету" : "правилу");
+    ui("Inherit").hidden = !custom;
+    ui("Inherit").textContent = group
+      ? "Вернуть стиль группы"
+      : "Вернуть стиль правила";
+    for (const [field, prop] of Object.entries(fields))
+      if (Object.hasOwn(batchFields, prop)) ui(field).value = style[prop];
+    ui("SizeValue").textContent = style.size;
     ui("Rarity").disabled = currency(r.kind);
     ui("PlainRow").hidden = ui("BaseRow").hidden = currency(r.kind);
   }
@@ -1168,12 +1232,18 @@ const openLoot = (() => {
       simulate = false;
       const el = e.target,
         r = filter.rules[selected];
-      r[prop] =
+      const value =
         prop === "plain"
           ? el.checked
           : prop === "size" || prop === "level"
             ? Math.max(1, Math.min(100, Math.floor(Number(el.value))))
             : el.value;
+      if (Object.hasOwn(batchFields, prop)) changeStyle({ [prop]: value });
+      else r[prop] = value;
+      if ((prop === "kind" || prop === "base") && r.localStyle) {
+        Object.assign(r, r.localStyle);
+        delete r.localStyle;
+      }
       if (prop === "base") el.value = r.base = r.base.replace(/["\\#]/g, "");
       if (currency(r.kind)) {
         ui("Base").value = r.base = "";
@@ -1182,6 +1252,7 @@ const openLoot = (() => {
       }
       save();
       sync();
+      loadBatch();
       library();
       list();
     };

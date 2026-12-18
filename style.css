@@ -1799,3 +1799,15 @@ dialog:has(.consoleSync) {
   line-height: 1.35;
   color: var(--muted);
 }
+#lootInheritance {
+  justify-content: space-between;
+  margin: 10px 0;
+  font: 13px/1.4 Arial;
+  color: #c9b997;
+}
+#loot #lootInherit {
+  font-size: 13px;
+  min-height: 32px;
+  height: auto;
+  padding: 6px 9px;
+}

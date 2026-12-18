@@ -3,9 +3,57 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 
+def check_selected_item(page):
+    page.locator('#lootHeroes [data-hero="2"]').click()
+    page.locator("#lootTemplates button").first.click()
+    page.click("#lootBatch summary")
+    page.locator("#lootBatchPalettes button").nth(2).click()
+    page.click("#lootBatchApply")
+    page.click("#lootBatch summary")
+    page.click("#lootCopy")
+    page.locator(".lootRow button").first.click()
+    assert page.input_value("#lootText") == "#ffb46a"
+    page.locator("#lootPalettes button").last.click()
+    page.fill("#lootBorder", "#123456")
+    page.select_option("#lootBeam","Blue")
+    page.locator("#lootSize").press("ArrowLeft")
+    for selector in ["#lootDrops button", ".lootRow.active b"]:
+        assert page.locator(selector).first.evaluate("e=>e.style.color") == "rgb(170, 16, 16)"
+    assert page.locator(".lootRow b").nth(1).evaluate("e=>e.style.color") == "rgb(255, 180, 106)"
+    page.reload()
+    page.click("#lootTab")
+    page.locator(".lootRow button").first.click()
+    assert page.input_value("#lootText") == "#aa1010"
+    assert page.input_value("#lootBeam") == "Blue"
+    assert page.input_value("#lootSize") == "44"
+    with page.expect_download() as event:
+        page.click("#lootExport")
+    code = event.value.path().read_text().split("\n\n")[0]
+    assert 'BaseType == "Divine Orb"' in code
+    assert 'SetTextColor 170 16 16' in code and 'SetBorderColor 18 52 86' in code
+    assert 'PlayEffect Blue' in code and 'SetFontSize 44' in code
+    page.click("#lootInherit")
+    assert page.input_value("#lootText") == "#ffb46a"
+    assert page.input_value("#lootBeam") == "Red"
+    page.click("#lootBatch summary")
+    page.select_option("#lootBatchKind", "Bows")
+    page.fill("#batch-text", "#112233")
+    page.click("#lootBatchApply")
+    page.click("#lootBatch summary")
+    page.locator(".lootRow").filter(has_text="Луки").locator("button").first.click()
+    assert page.input_value("#lootText") == "#112233"
+    page.fill("#lootText", "#224466")
+    assert page.locator("#lootDrops button").first.evaluate("e=>e.style.color") == "rgb(34, 68, 102)"
+    assert "SetTextColor 34 68 102" in page.text_content("#lootCode")
+    page.click("#lootInherit")
+    assert page.input_value("#lootText") == "#112233"
+    page.locator('#lootHeroes [data-hero="1"]').click()
+
+
 def check_groups(page):
     before = page.text_content("#lootCode")
     page.click("#lootBatch summary")
+    page.select_option("#lootBatchKind", "Orbs")
     page.fill("#batch-text", "#123456")
     page.click("#lootBatchApply")
     page.select_option("#lootBatchKind", "One Hand Swords")
@@ -88,6 +136,7 @@ def check(browser, filename):
     page.goto(Path(filename).resolve().as_uri())
     page.click("#lootTab")
     assert page.is_visible("#loot")
+    check_selected_item(page)
     check_groups(page)
     templates = page.locator("#lootTemplates button")
     codes = set()
