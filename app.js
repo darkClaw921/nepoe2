@@ -225,8 +225,8 @@ function pruneTree(state, graph, start, ascStart) {
   for (const id in state.attrs)
     if (!state.ids.includes(id)) delete state.attrs[id];
 }
-function limit(list) {
-  return 123 + list.reduce((v, n) => v + (n.grantedPassivePoints || 0), 0);
+function limit(list, base = 123) {
+  return base + list.reduce((v, n) => v + (n.grantedPassivePoints || 0), 0);
 }
 function cost(list, ascend) {
   return list.filter((n) => !!n.ascendancyName === ascend && !n.isFree).length;
@@ -272,12 +272,17 @@ function refresh() {
         "</b></div>",
     )
     .join("");
-  by("limit").textContent = limit(selected);
+  const caps = pointLimits(selected);
+  by("limit").textContent = caps[0];
+  by("alimit").textContent = caps[1];
+  routeControls();
   for (const prefix of ["", "a"]) {
     const used = cost(selected, !!prefix);
     by(prefix + "count").textContent = used;
+    const available = caps[Number(!!prefix)];
+    by(prefix + "count").classList.toggle("over", used > available);
     by(prefix + "progress").style.width =
-      (100 * used) / (prefix ? 8 : limit(selected)) + "%";
+      Math.min(100, (100 * used) / Math.max(1, available)) + "%";
   }
   const sum = by("summary");
   sum.replaceChildren();
@@ -309,6 +314,74 @@ function refresh() {
   window.Planner?.treeChanged();
   draw();
 }
+// A level limit only applies to a route the player explicitly opened.
+function pointLimits(list) {
+  if (!state.progression) return [limit(list), 8];
+  const cap = BuildLevel.budget(state.progression);
+  return [limit(list, cap.passive), cap.ascend];
+}
+let routeIndex = 0,
+  routeState,
+  routeHidden = false;
+function routeControls() {
+  if (routeState !== state) {
+    routeState = state;
+    routeIndex = 0;
+    routeHidden = false;
+  }
+  const profile = state.progression;
+  const hasRoute = !!profile && !!state.ids.length;
+  by("treeGuides").textContent = profile
+    ? "Прокачка · ур. " + profile.level + " →"
+    : "Подобрать билд по уровню →";
+  by("routeDetach").hidden = !profile;
+  by("treeRoute").hidden = !hasRoute || routeHidden;
+  by("hint").hidden = !by("treeRoute").hidden;
+  if (!hasRoute) return;
+  routeIndex = Math.max(0, Math.min(routeIndex, state.ids.length - 1));
+  const id = state.ids[routeIndex],
+    n = graph[id],
+    attr = state.attrs[id];
+  by("routeNumber").textContent =
+    (n.ascendancyName ? "Восхождение" : "Маршрут") +
+    " · " +
+    (routeIndex + 1) +
+    " из " +
+    state.ids.length;
+  by("routeName").textContent = attr != null ? "+5 · " + labels[attr] : n.name;
+  by("routePrev").disabled = !routeIndex;
+  by("routeNext").disabled = routeIndex === state.ids.length - 1;
+  by("routeEdit").textContent = "Ур. " + profile.level;
+}
+function routeFocus(index) {
+  if (!state.progression || !state.ids.length) return;
+  routeHidden = false;
+  routeIndex = index;
+  routeControls();
+  focusNode(graph[state.ids[routeIndex]]);
+}
+by("routePrev").onclick = () => routeFocus(routeIndex - 1);
+by("routeNext").onclick = () => routeFocus(routeIndex + 1);
+by("routeStep").onclick = () => routeFocus(routeIndex);
+by("routeHide").onclick = () => {
+  routeHidden = true;
+  routeControls();
+};
+by("routeDetach").onclick = () => {
+  if (!state.progression) return;
+  record();
+  delete state.progression;
+  refresh();
+  toast(
+    "Можно распределять очки до максимального уровня. Выбранные узлы сохранены.",
+  );
+};
+by("treeGuides").onclick = by("routeEdit").onclick = () => {
+  aside.classList.remove("open");
+  routeHidden = false;
+  routeControls();
+  window.Planner.openGuides();
+};
 by("effects").onclick = () => {
   tab = 0;
   refresh();
@@ -354,6 +427,7 @@ hero.onchange = () => {
 asc.onchange = () => {
   record();
   state.asc = asc.value;
+  delete state.progression;
   init();
   if (ascStart) showAsc();
   else home();
@@ -362,6 +436,7 @@ asc.onchange = () => {
 by("reset").onclick = () => {
   record();
   state.ids = [];
+  delete state.progression;
   delete state.character;
   state.attrs = {};
   refresh();
@@ -399,13 +474,13 @@ function choose(n) {
   const apply = (choice) => {
     const ids = [...state.ids, ...path.map((t) => t.id)];
     const group = !!n.ascendancyName;
-    if (
-      cost(
-        ids.map((k) => graph[k]),
-        group,
-      ) > (group ? 8 : limit(ids.map((k) => graph[k])))
-    )
-      return toast("Недостаточно очков");
+    const list = ids.map((k) => graph[k]);
+    if (path.length && cost(list, group) > pointLimits(list)[Number(group)])
+      return toast(
+        state.progression
+          ? "Недостаточно очков. Измените уровень или награды в «Прокачке»."
+          : "Недостаточно очков",
+      );
     if (
       n.multipleChoiceParent &&
       state.ids.some(
@@ -1111,6 +1186,7 @@ function decode(code) {
     ids: s.ids,
     attrs: s.attrs,
     loadout: s.loadout,
+    progression: BuildLevel.settings(s.progression) || undefined,
   };
 }
 by("share").onclick = () => {
@@ -1177,6 +1253,8 @@ document.addEventListener("keydown", (e) => {
 window.onresize = resize;
 try {
   state = location.hash ? decode(location.hash) : read("poe-draft") || state;
+  if (state.progression)
+    state.progression = BuildLevel.settings(state.progression) || undefined;
 } catch {
   toast("Неверный код");
 }

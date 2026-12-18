@@ -994,3 +994,508 @@
     height: 155px;
   }
 }
+
+/* Level-specific guide */
+#build .bp-level-guide {
+  width: 100%;
+  margin-bottom: 15px;
+  border-color: #645038;
+  color: var(--bp-light);
+  background: linear-gradient(95deg, #31271e, #1b1d23);
+}
+#build .bp-level-guide:hover {
+  border-color: var(--gold);
+}
+#btLevelBar,
+.bt-level-form,
+#btRewards,
+#btRewards label,
+.bt-budget,
+.bt-plan-title,
+.bt-route-buttons,
+.bt-stepper {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#btLevelBar {
+  gap: 20px;
+  background: linear-gradient(94deg, #211e1c 0, #141820 40%, #11151e);
+  border: 1px solid var(--bp-stroke);
+  border-left: 3px solid #bd965a;
+  border-radius: 6px;
+  padding: 11px 15px;
+  margin: -6px 0 17px;
+}
+.bt-level-form label {
+  font:
+    bold 17px Georgia,
+    serif;
+  color: var(--bp-light);
+  white-space: nowrap;
+}
+#build #btLevel {
+  width: 84px;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  height: 36px;
+}
+#build #btLevel:invalid:not(:placeholder-shown) {
+  border-color: #e48272;
+}
+#build [data-act="btMatch"] {
+  border: 1px solid #9a7949;
+  background: #3a2c1e;
+  color: #ffe1a8;
+  padding-inline: 17px;
+  height: 36px;
+}
+#build [data-act="btMatch"]:hover {
+  background: #594229;
+}
+#btRewards {
+  flex: 1;
+  gap: clamp(12px, 1.8vw, 27px);
+  font-size: 13px;
+  color: #c0c6d6;
+}
+#btRewards label {
+  gap: 8px;
+}
+#btRewards select {
+  width: auto;
+  min-width: 107px;
+  height: 36px;
+  font-size: 13px;
+}
+#btRewards button {
+  margin-left: auto;
+  white-space: nowrap;
+}
+.bt-level .bt-best {
+  color: var(--bp-aqua);
+}
+.bt-advice {
+  padding: 16px clamp(17px, 1.65vw, 26px) 12px;
+  background: linear-gradient(112deg, #1a1d27, #0f141f);
+  border-bottom: 1px solid #303541;
+}
+.bt-plan-title {
+  justify-content: space-between;
+  gap: 4px;
+}
+.bt-plan-title > b {
+  font:
+    19px Georgia,
+    serif;
+  color: var(--bp-light);
+}
+#build .bt-plan-title button {
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.bt-budget {
+  margin: 8px 0;
+  gap: 6px 20px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: #c9d1e2;
+}
+.bt-budget b {
+  color: var(--gold);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.bt-budget span + span b {
+  color: #c5a7ff;
+}
+.bt-advice small,
+.bt-change small {
+  border: 0;
+  padding: 0;
+  display: block;
+  font-size: 12px;
+  color: var(--bp-soft);
+  line-height: 1.45;
+}
+#build .bt-advice p {
+  margin: 10px 0 1px;
+  color: #dddee6;
+}
+.bt-advice p strong {
+  font:
+    600 14px/1.5 Arial,
+    sans-serif;
+  color: var(--bp-light);
+  white-space: normal;
+}
+.bt-branch {
+  font:
+    600 13px/1.5 Arial,
+    sans-serif;
+  white-space: normal;
+}
+#build .bt-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 8px;
+}
+#build .bt-nav .bp-link {
+  min-height: 26px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--bp-light);
+}
+#build .bt-nav .bp-link:hover {
+  text-decoration: underline;
+}
+#btGear,
+#btTreePreview,
+#btStats {
+  scroll-margin: 12px;
+}
+#btStats small {
+  padding: 0;
+  border: none;
+}
+#build .bt-route-item small {
+  border: 0;
+  padding: 0;
+}
+#build .bt-info .bt-goal summary {
+  line-height: 1.4;
+}
+#build .bt-soon b {
+  white-space: nowrap;
+}
+
+#build .bt-advice .bt-warn {
+  color: #ffb884;
+}
+.bt-early {
+  border-bottom: 1px solid var(--bp-stroke);
+}
+#build .bt-early #btTreePreview {
+  padding: 0;
+  border: none;
+}
+.bt-map circle[data-node] {
+  cursor: pointer;
+}
+.bt-map circle[data-node]:hover,
+.bt-map circle.bt-here {
+  stroke: #8eeeff;
+  stroke-width: 1.45%;
+  fill: white;
+  filter: drop-shadow(0 0 55px #28caff);
+}
+.bt-stepper {
+  gap: 12px;
+  padding: 3px 0 8px;
+}
+.bt-stepper > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 3px;
+  text-align: center;
+}
+#btPosition {
+  font-size: 12px;
+  color: var(--bp-soft);
+}
+#build #btStepRange {
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+  accent-color: #ebbd75;
+}
+#build .bt-stepper button {
+  height: 36px;
+  width: 38px;
+  font-size: 24px;
+  color: var(--gold);
+}
+#btStepText {
+  padding: 10px 12px;
+  background: #0d121b;
+  border-left: 2px solid #7bdaee;
+  color: #bfc9da;
+  font-size: 13px;
+}
+#btStepText b {
+  display: block;
+  color: #a1e2f1;
+  font-size: 15px;
+  margin-bottom: 2px;
+}
+#build #btSteps,
+#build .bt-change {
+  margin-top: 12px;
+}
+#build .bt-early summary {
+  font-size: 14px;
+}
+#btSteps .bt-order {
+  position: relative;
+  max-height: 240px;
+  overflow-y: auto;
+  margin-top: 10px;
+  background: #0c1118;
+  border: 1px solid var(--bp-stroke);
+  border-radius: 5px;
+}
+#build .bt-route-item {
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  color: #d0d3df;
+}
+#build .bt-route-item + .bt-route-item {
+  border-top: 1px solid #1f242f;
+}
+#build .bt-route-item small {
+  width: 25px;
+  flex-shrink: 0;
+  text-align: center;
+  color: #9ea5b8;
+}
+#build .bt-route-item.bt-major {
+  color: var(--gold);
+}
+#build .bt-route-item.bt-asc,
+.bt-branch {
+  color: #ceb4ff;
+}
+.bt-branch {
+  display: block;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+#build .bt-route-item em {
+  color: var(--bp-aqua);
+  font-size: 12px;
+  margin-left: auto;
+}
+#build .bt-route-item:hover,
+#build .bt-route-item.bt-here {
+  background: #1c3444;
+  color: #a5e8ff;
+}
+#build .bt-early .bt-soon {
+  font-size: 13px;
+  margin: 10px 0;
+  color: #babfce;
+}
+.bt-route-buttons {
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+#build .bt-goal {
+  margin: 15px 0;
+}
+#build .bt-early + .bt-info {
+  padding-top: 0;
+}
+@media (max-width: 1150px) {
+  #btLevelBar {
+    gap: 13px;
+  }
+  #btRewards {
+    gap: 10px;
+    font-size: 12px;
+  }
+  #btRewards label {
+    gap: 5px;
+  }
+  #btRewards select {
+    width: 97px;
+    min-width: 0;
+  }
+  #btLevelBar .bt-level-form {
+    gap: 7px;
+  }
+  #build [data-act="btMatch"] {
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 995px) {
+  #btRewards label {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  #btRewards select {
+    height: 31px;
+  }
+  #btRewards {
+    justify-content: flex-end;
+  }
+  #btRewards button {
+    margin-left: 0;
+  }
+}
+@media (max-width: 760px) {
+  #btLevelBar {
+    margin: 0 0 12px;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  #btCatalog.bt-open #btLevelBar {
+    margin-top: 8px;
+  }
+  .bt-level-form,
+  #btRewards {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .bt-level-form label {
+    font-size: 16px;
+  }
+  #btRewards > span {
+    display: none;
+  }
+  #btRewards:not(:has(label, button)) {
+    display: none;
+  }
+  #btRewards button {
+    margin-left: auto;
+    padding-inline: 2px;
+    align-self: flex-end;
+  }
+  #btRewards label {
+    flex: 1;
+    min-width: 0;
+  }
+  #btRewards select {
+    width: 100%;
+  }
+  .bt-advice {
+    padding: 12px 16px;
+  }
+}
+@media (max-width: 480px) {
+  .bt-budget {
+    gap: 5px 12px;
+    font-size: 12px;
+  }
+  #build #btLevel {
+    width: 72px;
+    padding: 4px;
+  }
+  #btRewards {
+    gap: 6px;
+    font-size: 11px;
+  }
+  #btRewards select,
+  #build #btRewards button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+  #btRewards label {
+    white-space: nowrap;
+  }
+  .bt-plan-title > b {
+    font-size: 17px;
+  }
+  #build .bt-plan-title button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  #build #btLevel {
+    width: 65px;
+  }
+  .bt-level-form label {
+    font-size: 14px;
+  }
+  #build [data-act="btMatch"] {
+    padding-inline: 8px;
+  }
+  #btLevelBar {
+    padding: 9px 8px;
+  }
+  #btRewards label {
+    font-size: 10.5px;
+  }
+  #build #btRewards button {
+    padding-inline: 1px;
+    font-size: 11px;
+  }
+  #btRewards select {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+  .bt-plan-title > b {
+    font-size: 16px;
+  }
+  .bt-budget {
+    gap: 6px;
+  }
+  #build .bt-route-buttons button {
+    font-size: 12px;
+  }
+}
+
+#build .bt-route-item small:last-child {
+  width: 46px;
+  text-align: right;
+  font-size: 11px;
+}
+#build .bt-attrs {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  color: #c2c7d6;
+  font-size: 12px;
+}
+#build .bt-attrs small,
+#btSteps > small {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  color: #a6afc0;
+  font-size: 12px;
+}
+#btSteps > small {
+  margin-top: 8px;
+}
+#build .bt-attrs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+#build .bt-attrs i {
+  background: var(--attr);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+@media (max-width: 480px) {
+  #build .bt-route-item {
+    gap: 6px;
+    padding-inline: 6px;
+  }
+  #build .bt-route-item small:first-child {
+    width: 20px;
+  }
+  #build .bt-attrs {
+    gap: 6px 11px;
+  }
+}

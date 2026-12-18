@@ -222,6 +222,7 @@
     ${select("asc", "Восхождение", Object.fromEntries([...asc.options].map((o) => [o.value, o.value ? o.text : "Без восхождения"])), state.asc, "bp-asc")}
     </div>
     <div class="bp-pad">
+     ${btn("levelGuide", (state.progression ? "Маршрут прокачки" : "Подобрать билд") + " · ур. " + p.level + " →", "", "bp-level-guide")}
      <div class="bp-row bp-title"><h2>Экипировка</h2>${btn("tree", "Дерево · " + counts + " ↗", "", "bp-link")}</div>
      <div class="bp-inventory">${Object.keys(K.slots).slice(0, 10).map(slot).join("")}${extraRing() ? slot("Ring 3") : ""}</div>
      <details class="bp-fold" id="bpExtras"><summary>Флаконы и обереги · ${

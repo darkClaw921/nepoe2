@@ -1815,3 +1815,128 @@ dialog:has(.consoleSync) {
   height: auto;
   padding: 6px 9px;
 }
+
+#treeGuides {
+  width: 100%;
+  margin: 12px 0 -6px;
+  color: var(--gold);
+  border-color: #55452e;
+  background: #1b1a1c;
+}
+#treeGuides:hover {
+  background: #30271e;
+}
+#routeDetach:not([hidden]) {
+  display: flex;
+  margin: 10px auto -8px;
+  padding: 0 6px;
+  height: 26px;
+  border: 0;
+  color: #aab2c3;
+  background: transparent;
+  font-size: 12px;
+}
+#routeDetach:hover {
+  color: var(--gold);
+}
+em.over {
+  color: #ff8079;
+}
+#treeRoute:not([hidden]) {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  padding: 5px;
+  gap: 4px;
+  width: min(470px, calc(100% - 135px));
+  border: 1px solid #80643e;
+  border-radius: 8px;
+  box-shadow: 0 4px 18px #0008;
+  background: #10141bf5;
+}
+#treeRoute button {
+  height: 45px;
+  min-width: 32px;
+  padding: 0 9px;
+  color: var(--gold);
+  font-size: 21px;
+}
+#treeRoute button:disabled {
+  opacity: 0.4;
+}
+#treeRoute #routeEdit {
+  font-size: 13px;
+  white-space: nowrap;
+}
+#treeRoute #routeStep {
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  background: none;
+  border: none;
+  color: #f1ede5;
+  font-size: 14px;
+}
+#routeStep small {
+  color: var(--gold);
+  font-size: 11px;
+  border: none;
+  padding: 0;
+}
+#routeStep strong {
+  font: inherit;
+  color: #f1ede5;
+}
+body:has(main:not([hidden]) #treeRoute:not([hidden])) #toast {
+  bottom: 94px;
+  pointer-events: none;
+  max-width: min(480px, 75vw);
+  width: max-content;
+  padding: 10px 13px;
+  font-size: 13px;
+}
+#treeRoute #routeStep {
+  padding-inline: 2px;
+}
+
+#routeStep strong,
+#routeStep small {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+#treeRoute #routeHide {
+  border: none;
+  color: #a8aaba;
+  background: none;
+  padding: 0;
+}
+#treeRoute:not([hidden]) + #hint {
+  display: none;
+}
+@media (max-width: 650px) {
+  #treeRoute:not([hidden]) {
+    left: 8px;
+    transform: none;
+    bottom: 12px;
+    width: calc(100% - 70px);
+    gap: 2px;
+    padding: 3px;
+  }
+  #treeRoute button {
+    min-width: 28px;
+    padding: 0 4px;
+  }
+  #treeRoute #routeStep {
+    font-size: 12px;
+  }
+  #routeStep small {
+    font-size: 10px;
+  }
+}

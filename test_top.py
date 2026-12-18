@@ -241,7 +241,7 @@ def check(browser, url, offline=False):
         page.close()
 
 
-def run():
+def run(check_page=check):
     with server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) as http:
         host = "127.0.0.1:" + str(http.server_port)
         with patch.object(server, "HOSTS", {host}), sync_playwright() as p:
@@ -250,8 +250,8 @@ def run():
             with engine.launch(
                 **({} if engine == p.webkit else {"channel": "chrome"})
             ) as browser:
-                check(browser, "http://" + host + "/")
-                check(browser, Path("PoE2.html").resolve().as_uri(), offline=True)
+                check_page(browser, "http://" + host + "/")
+                check_page(browser, Path("PoE2.html").resolve().as_uri(), offline=True)
             http.shutdown()
 
 

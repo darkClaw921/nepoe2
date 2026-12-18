@@ -59,6 +59,8 @@
             title="К дереву восхождения"
           ></button>
         </div>
+        <button id="treeGuides" type="button">Подобрать билд по уровню →</button>
+        <button id="routeDetach" type="button" hidden>Снять лимит уровня</button>
         <div class="row">
           <b data-i="branch">Пассивные умения</b
           ><span><em id="count">0</em> / <span id="limit">123</span></span>
@@ -66,7 +68,7 @@
         <div class="bar"><div id="progress"></div></div>
         <div class="row purple" id="ascRow">
           <b data-i="star">Восхождение</b
-          ><span><em id="acount">0</em> / 8</span>
+          ><span><em id="acount">0</em> / <span id="alimit">8</span></span>
         </div>
         <div class="bar purple"><div id="aprogress"></div></div>
         <div class="rule"></div>
@@ -109,6 +111,13 @@
         ><button id="minus" title="Отдалить">−</button
         ><button id="home" data-i="target" title="К началу класса"></button
         ><button id="fit" data-i="fit" title="Всё дерево"></button>
+      </div>
+      <div id="treeRoute" hidden>
+        <button type="button" id="routePrev" aria-label="Предыдущий узел">‹</button>
+        <button type="button" id="routeStep" title="Показать узел на дереве"><small id="routeNumber"></small><strong id="routeName"></strong></button>
+        <button type="button" id="routeNext" aria-label="Следующий узел">›</button>
+        <button type="button" id="routeEdit" title="Уровень и порядок прокачки"></button>
+        <button type="button" id="routeHide" aria-label="Свернуть маршрут">×</button>
       </div>
       <div id="hint">
         <span data-i="mouse">Выбрать умение</span
@@ -471,6 +480,7 @@
   <dialog id="buildPicker" aria-labelledby="bpTitle"></dialog>
   <div id="toast" hidden></div>
   <script src="assets/tree.js"></script>
+  <script src="assets/build-level.js"></script>
   <script src="app.js"></script>
   <script src="import.js"></script>
   <script src="assets/loot-data.js"></script>

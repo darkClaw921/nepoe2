@@ -23,6 +23,7 @@ jobs:
           python3 -m compileall -q *.py build_tools
           node test_model.cjs
           node test_presets.cjs
+          node test_level.cjs
           python3 pack.py
           test -s PoE2.html
           bash -n deploy/release.sh
@@ -32,6 +33,7 @@ jobs:
           python3 test_loot.py
           python3 test_build.py
           python3 test_top.py
+          python3 test_level.py
   deploy:
     needs: check
     if: github.repository == 'darkClaw921/nepoe2' && github.ref == 'refs/heads/master'
@@ -54,6 +56,6 @@ jobs:
           opts=(--fail --silent --show-error --retry 3 --max-time 15)
           if [[ -n "$ORIGIN" ]]; then opts+=(--resolve "nepoe2.ru:443:$ORIGIN"); fi
           test "$(curl "${opts[@]}" https://nepoe2.ru/release.txt)" = "$GITHUB_SHA"
-          for path in / /assets/tree.js /assets/loot-data.js /loot.js /assets/qrcode.js /assets/build.js /assets/build.css /assets/build-top.js /assets/build-top.css /assets/build-presets.js /assets/build-data.js /assets/pob-engine.js /assets/build-items.webp /assets/build-gems.webp; do
+          for path in / /assets/tree.js /assets/loot-data.js /loot.js /assets/qrcode.js /assets/build.js /assets/build.css /assets/build-top.js /assets/build-level.js /assets/build-top.css /assets/build-presets.js /assets/build-data.js /assets/pob-engine.js /assets/build-items.webp /assets/build-gems.webp; do
             curl "${opts[@]}" -o /dev/null "https://nepoe2.ru$path"
           done

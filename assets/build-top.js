@@ -1,7 +1,8 @@
 // Presets are loaded only for the gallery. Browsing, filtering and comparing
 // never put the selected tree or equipment in the player's draft.
 (() => {
-  const K = BuildKit;
+  const K = BuildKit,
+    L = BuildLevel;
   const { e, fmt, name, icon, asset, btn, opt } = BuildUI;
   const query = new URLSearchParams(location.search);
   const compact = matchMedia("(max-width: 900px)");
@@ -49,6 +50,14 @@
   let catalog,
     loading,
     selected,
+    displayed,
+    recommended,
+    pendingCharacter,
+    selectedNode,
+    mapped,
+    mappedGuide,
+    profile =
+      query.get("tab") === "top" ? L.settings(Object.fromEntries(query)) : null,
     compare = false,
     detail = false,
     scroll = 0;
@@ -114,6 +123,7 @@
     }
     if (catalog) return;
     catalog = window.BUILD_GUIDES.map(index);
+    if (pendingCharacter) return forCharacter(...pendingCharacter);
     const id = query.get("tab") === "top" && query.get("build");
     const slug =
       query.get("tab") === "top" && query.get("class")?.toLowerCase();
@@ -127,6 +137,34 @@
       filters.hero = heroKeys.find((k) => heroSlug(k) === slug) || "";
     }
   }
+  function forCharacter(hero, level, progression) {
+    if (!catalog) {
+      pendingCharacter = [hero, level, progression];
+      return;
+    }
+    pendingCharacter = null;
+    profile = L.settings({ ...progression, level });
+    Object.assign(filters, {
+      hero,
+      style: "",
+      stage: "",
+      stars: false,
+      search: "",
+    });
+    selected =
+      profile &&
+      catalog.find((r) => r.id === profile.guide && r.build.hero === hero);
+    detail = !!profile;
+    compare = false;
+    scroll = 0;
+  }
+  function writeLevel(link, active = true) {
+    for (const key of ["level", "bonus", "ascend"]) {
+      link.searchParams.delete(key);
+      if (active && profile?.[key] != null)
+        link.searchParams.set(key, profile[key]);
+    }
+  }
   const url = (row) => {
     const link = new URL(
       location.protocol === "file:" ? "https://nepoe2.ru/" : location.pathname,
@@ -134,6 +172,7 @@
     );
     link.searchParams.set("tab", "top");
     if (row) link.searchParams.set("build", row.id);
+    writeLevel(link);
     return link.href;
   };
   // Keep a bookmark in sync with the visible card. Links copied by the player
@@ -150,6 +189,7 @@
     if (tab === "top" && !detail && filters.hero)
       link.searchParams.set("class", heroSlug(filters.hero));
     else link.searchParams.delete("class");
+    writeLevel(link, tab === "top");
     if (link.href !== location.href)
       history.replaceState(history.state, "", link);
   }
@@ -185,6 +225,97 @@
   function control(type, label, values) {
     return `<select id="bt-${type}" aria-label="${label}" data-bt="${type}"><option value="">${label}</option>${opt(Object.fromEntries(values.map((s) => [s, s])), filters[type])}</select>`;
   }
+  const ownLevel = () =>
+    !state.loadout?.example && L.settings(state.loadout)?.level;
+  function levelBar() {
+    return `<div id="btLevelBar" role="group" aria-label="Подбор по уровню">
+      <div class="bt-level-form">
+        <label for="btLevel">Мой уровень</label>
+        <input id="btLevel" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="1–100" value="${profile?.level ?? ""}" required/>
+        ${btn("btMatch", "Подобрать", "", "bp-outline")}
+      </div>
+      <div id="btRewards">${rewards()}</div>
+    </div>`;
+  }
+  function rewards() {
+    const level = ownLevel();
+    if (!profile)
+      return `<span>Покажем, какие узлы брать по порядку и чем играть на вашем уровне.</span>
+      ${level ? btn("btMine", e(classes[state.hero].name) + " · ур. " + level + " →", "", "bp-link") : ""}`;
+    const auto = L.budget({ level: profile.level });
+    const choice = (
+      id,
+      key,
+      label,
+      max,
+    ) => `<label>${label}<select id="${id}" aria-label="${label}">
+      <option value="">Авто · ${auto[key]}</option>${Array.from({ length: max / 2 + 1 }, (_, i) => `<option value="${i * 2}" ${profile[key] === i * 2 ? "selected" : ""}>${i * 2}</option>`).join("")}
+    </select></label>`;
+    return (
+      choice("btBonus", "bonus", "Очки кампании", 24) +
+      choice("btAscPoints", "ascend", "Восхождение", 8) +
+      btn("btClearLevel", "Без уровня", "", "bp-link")
+    );
+  }
+  function setLevel(match = false) {
+    const el = by("btLevel");
+    if (!el || !el.validity.valid) {
+      if (match) el?.reportValidity();
+      return;
+    }
+    const next = L.settings({
+      level: el.value,
+      bonus: by("btBonus")?.value,
+      ascend: by("btAscPoints")?.value,
+    });
+    if (
+      !match &&
+      next &&
+      profile &&
+      ["level", "bonus", "ascend"].every((k) => profile[k] === next[k])
+    )
+      return;
+    profile = next;
+    const focus = document.activeElement.id;
+    by("btRewards").innerHTML = rewards();
+    if (["btBonus", "btAscPoints"].includes(focus))
+      by(focus)?.focus({ preventScroll: true });
+    if (match) {
+      detail = true;
+      scroll = by("build").scrollTop;
+    }
+    redraw(match || !detail);
+    if (match && selected && compact.matches) by("build").scrollTop = 0;
+    if (match && selected)
+      by("btList")
+        .querySelector(".bt-pick")
+        ?.scrollIntoView({ block: "nearest" });
+  }
+  // A class or an explicitly chosen ascendancy should outweigh a small
+  // difference in target levels. Break ties by the original editorial order.
+  function hasMain(row) {
+    return row.gem.tier
+      ? L.unlock(row) <= profile.level
+      : L.route(row, profile).endgame;
+  }
+  function score(row) {
+    const { hero, asc, loadout } = row.build;
+    const available = hasMain(row);
+    const own =
+      hero === state.hero && (ownLevel() || state.ids.length || state.asc);
+    const familiar = own
+      ? state.ids.filter((id) => row.build.ids.includes(id)).length
+      : 0;
+    const active = own && state.loadout?.skills?.[state.loadout?.main];
+    return (
+      (own ? 2000 : 0) +
+      (own && asc === state.asc ? 500 : 0) +
+      (active && active.id === loadout.skills[loadout.main].id ? 160 : 0) +
+      Math.min(50, familiar) +
+      (available ? 125 : 0) -
+      Math.abs(loadout.level - profile.level)
+    );
+  }
   function page() {
     if (!catalog)
       return '<div class="bp-pad bp-loading" id="btPending" role="status">Открываю подборку билдов…</div>';
@@ -207,6 +338,7 @@
         </div>
         <div class="bt-rail" aria-label="Класс персонажа">${rail()}</div>
       </div>
+      ${levelBar()}
       <div class="bt-columns">
         <div class="bt-browse bt-index">
           <div class="bt-index-head"><span id="btCount" role="status"></span>${btn("btReset", "Сбросить фильтры", "", "bp-link")}</div>
@@ -227,7 +359,7 @@
       <button type="button" class="bt-pick" data-act="btPick" data-key="${row.id}" aria-pressed="${row === selected}">
         <span class="bt-gem">${icon(row.gem, "gem")}</span>
         <span class="bt-label"><b>${e(row.title)}</b><span>${e(row.heroName)} · ${e(row.ascName)}</span></span>
-        <span class="bt-level">Ур. ${p.level}<span>${stage(p)}</span></span>
+        <span class="bt-level">${profile ? "Цель · " : "Ур. "}${p.level}<span class="${profile && row === recommended ? "bt-best" : ""}">${profile ? (row === recommended ? "Подходит вам" : hasMain(row) ? "Умение доступно" : "С заменой") : stage(p)}</span></span>
       </button>${star(row)}</div>`;
   }
   const link = ([label, href]) =>
@@ -246,6 +378,186 @@
       <div><b>Ур. ${g.level} · Качество ${g.quality}%${g.enabled ? "" : " · Отключено"}</b>
       ${g.supports.map((s) => e(name(K.gem(s.id))) + (s.enabled ? "" : " · Отключено")).join("<br>") || "Без камней поддержки"}</div></details>`;
   }
+  const nodeLabel = (id, build = displayed.build) => {
+    const attr =
+      build.attrs[id] ??
+      (build === state ? undefined : displayed.progress?.choices[id]);
+    return attr != null
+      ? "+5 · " + labels[attr]
+      : mapped?.graph[id]?.name || nodes[id].name;
+  };
+  function nodeStats(id) {
+    const n = mapped.graph[id];
+    return n.isGenericAttribute
+      ? "Выберите характеристику при взятии узла."
+      : n.stats.join(" · ") || (n.isJewelSocket ? "Гнездо для самоцвета" : "");
+  }
+  function instruction(row) {
+    const {
+        cap,
+        extra,
+        points,
+        passive,
+        ascIds,
+        later,
+        origin,
+        reserve,
+        endgame,
+      } = row.progress,
+      p = row.build.loadout,
+      goal = row.target,
+      when = L.unlock(row.target),
+      gear = K.info(p.gear["Weapon 1"]);
+    const extension = row.build.ids.filter((id) => !origin.has(id)).length;
+    const hasGem = row.gem === goal.gem;
+    const missing = cap.level >= goal.build.loadout.level && !endgame;
+    const change = hasGem
+      ? ""
+      : goal.gem.tier
+        ? "С " + when + "-го уровня ищите «" + name(goal.gem) + "»."
+        : "Переходите на «" + name(goal.gem) + "» вместе с целевым комплектом.";
+    return `<div class="bt-advice">
+       <div class="bt-plan-title"><b>Прокачка · ур. ${cap.level}</b>
+        ${btn("btTree", "На дереве ↗", row.id, "bp-outline")}</div>
+       <div class="bt-budget"><span>Пассивные <b>${L.costOf(passive)} / ${points}</b></span><span>Восхождение <b>${L.costOf(ascIds)} / ${cap.ascend}</b></span></div>
+       <small>${cap.level - 1} за уровни + ${cap.bonus} за кампанию${extra ? " + " + extra + " за восхождение" : ""}. ${profile.bonus == null || profile.ascend == null ? "Авто оценивает награды. Укажите полученные очки вручную, если они отличаются." : "Награды заданы вручную."}</small>
+       <p><strong>${e(name(row.gem))}</strong> · ${e(name(gear))}. ${e(change)}</p>
+       ${!endgame ? `<small>Пример для прокачки. ${missing ? "Для целевой сборки не хватает очков кампании или восхождения." : "Целевой комплект с ур. " + goal.build.loadout.level + "."}</small>` : ""}
+       ${reserve ? `<p class="bt-warn">Оставьте ${count(reserve, "очко", "очка", "очков")} до перехода на целевую экипировку и восхождение. Пока пропустите ${later.map((id) => "«" + e(nodeLabel(id)) + "»").join(", ")}.</p>` : ""}
+       ${extension ? `<small>После исходного дерева добавлено ${count(extension, "узел", "узла", "узлов")}. В списке они отмечены знаком +.</small>` : ""}
+       <div class="bt-nav">${btn("btJump", "Порядок прокачки ↓", "btTreePreview", "bp-link")}${btn("btJump", "Предметы и умения ↓", "btGear", "bp-link")}${btn("btJump", "Урон и защита ↓", "btStats", "bp-link")}</div>
+     </div>`;
+  }
+  function deltaTree(row) {
+    if (row.build.hero !== state.hero || !state.ids.length) return "";
+    const same = row.build.ids.filter((id) => state.ids.includes(id));
+    const remove = state.ids.filter((id) => !same.includes(id));
+    const change = same.filter((id) => row.build.attrs[id] !== state.attrs[id]);
+    const names = (ids) => ids.map((id) => e(nodeLabel(id, state))).join(", ");
+    return `<details class="bt-change"><summary>С вашим деревом совпадает ${same.length - change.length} · взять ${row.build.ids.length - same.length} · снять ${remove.length}${change.length ? " · изменить " + change.length : ""}</summary>
+      ${remove.length ? `<p>Снять в своём дереве — ${names(remove)}</p>` : ""}
+      ${change.length ? `<p>Изменить на отмеченных шагах — ${change.map((id) => `№ ${row.build.ids.indexOf(id) + 1} · ${e(nodeLabel(id))}`).join(", ")}</p>` : ""}
+      <small>Уже выбранные узлы отмечены галочкой в порядке прокачки.</small></details>`;
+  }
+  function steps(row) {
+    const { build: b, progress: route } = row;
+    const { ids } = b;
+    const next = route.order.slice(
+      route.passive.length,
+      route.passive.length + 3,
+    );
+    const futureAsc = route.ascOrder.slice(
+      route.ascIds.length,
+      route.ascIds.length + 2,
+    );
+    const nextNames = (items) =>
+      items.map((id) => e(nodeLabel(id, row.target.build))).join(" → ");
+    const current = b.hero === state.hero;
+    const choices = Object.values(b.attrs);
+    const attrs = labels
+      .map((name, i) => {
+        const n = choices.filter((value) => value === i).length;
+        return n
+          ? `<span><i style="--attr:${colors[i]}"></i>${e(name)} <b>${n} × 5</b></span>`
+          : "";
+      })
+      .join("");
+    const list = ids
+      .map((id, i) => {
+        const n = mapped.graph[id],
+          extra = !route.origin.has(id);
+        const picked = current && state.ids.includes(id);
+        const yes = picked && state.attrs[id] === b.attrs[id];
+        return (
+          (n.ascendancyName && (!i || !L.isAsc(ids[i - 1]))
+            ? `<strong class="bt-branch">Восхождение · ${e(row.ascName)}</strong>`
+            : "") +
+          btn(
+            "btStep",
+            `<small>${i + 1}</small><span>${e(nodeLabel(id))}${n.isFree ? " · бесплатно" : ""}${extra ? " +" : ""}</span><em>${picked ? (yes ? "✓" : "Изменить") : ""}</em><small>Ур. ${route.levels[id]}</small>`,
+            id,
+            "bt-route-item" +
+              (n.ascendancyName ? " bt-asc" : "") +
+              (n.isKeystone || n.isNotable ? " bt-major" : ""),
+            i + 1 + ". " + nodeLabel(id) + " · " + nodeStats(id),
+          )
+        );
+      })
+      .join("");
+    return `${
+      ids.length
+        ? `<div class="bt-stepper">
+      ${btn("btPrev", "‹", "", "", "Предыдущий шаг")}
+      <div><output id="btPosition" for="btStepRange"></output><input type="range" id="btStepRange" aria-label="Шаг прокачки" min="1" max="${ids.length}" value="1" ${ids.length === 1 ? "disabled" : ""}/></div>
+      ${btn("btNext", "›", "", "", "Следующий шаг")}
+     </div><div id="btStepText" aria-live="polite"></div>
+     ${attrs ? `<div class="bt-attrs"><small>Выбор в узлах характеристик</small>${attrs}</div>` : ""}
+     <details id="btSteps"><summary>Все шаги по порядку · ${ids.length}</summary>
+       <small>Уровни шагов примерные. Очки кампании и восхождения тратьте после получения наград.</small>
+       <div class="bt-order">${list}</div>
+     </details>`
+        : "<p>Первое очко появится на 2-м уровне. Начните от портрета класса.</p>"
+    }
+     ${deltaTree(row)}
+     ${next.length ? `<p class="bt-soon"><b>Дальше</b> · ${nextNames(next)}</p>` : ""}
+     ${futureAsc.length ? `<p class="bt-soon"><b>После испытания</b> · ${nextNames(futureAsc)}</p>` : ""}
+     <div class="bt-route-buttons">
+       ${btn("btTree", "Открыть на дереве ↗", row.id, "bp-outline")}
+       ${current && state.loadout && !state.loadout.example ? btn("btTreeOnly", "Только дерево · оставить вещи", row.id, "bp-link") : ""}
+     </div>`;
+  }
+  function selectStep(index, explicit = true) {
+    const { ids } = displayed.build;
+    const id = ids[index];
+    if (!id || !by("btStepRange")) return;
+    if (
+      explicit ||
+      (state.hero === displayed.build.hero &&
+        state.ids.length &&
+        !state.ids.includes(id))
+    )
+      selectedNode = id;
+    const node = mapped.graph[id];
+    by("btStepRange").value = index + 1;
+    by("btPosition").textContent =
+      (node.ascendancyName ? "Восхождение" : "Шаг") +
+      " " +
+      (index + 1) +
+      " / " +
+      ids.length +
+      " · ур. " +
+      displayed.progress.levels[id];
+    by("btStepText").innerHTML =
+      `<b>${e(nodeLabel(id))}</b><span>${e(nodeStats(id))}</span>`;
+    const jump = by("btTreePreview").querySelector('[data-act="btTree"]');
+    jump.dataset.step = id;
+    jump.textContent = "Показать шаг " + (index + 1) + " на дереве ↗";
+    by("btTreePreview").querySelector('[data-act="btPrev"]').disabled =
+      index === 0;
+    by("btTreePreview").querySelector('[data-act="btNext"]').disabled =
+      index === ids.length - 1;
+    by("btTreePreview")
+      .querySelectorAll(".bt-here")
+      .forEach((el) => el.classList.remove("bt-here"));
+    const dot = by("btTreePreview").querySelector(`[data-node="${id}"]`);
+    dot?.classList.add("bt-here");
+    const item = by("btSteps").querySelector(`button[data-key="${id}"]`);
+    item.classList.add("bt-here");
+    if (by("btSteps").open) {
+      const box = item.parentElement;
+      if (
+        item.offsetTop < box.scrollTop ||
+        item.offsetTop + item.offsetHeight > box.scrollTop + box.clientHeight
+      )
+        box.scrollTop = item.offsetTop - box.clientHeight / 2;
+    }
+  }
+  function treePreview(row) {
+    return `<details id="btTreePreview" ${row.progress ? "open" : ""}><summary>${row.progress ? "Что брать в дереве" : "Дерево навыков"} · ${count(row.build.ids.length, "узел", "узла", "узлов")}</summary>
+      <div class="bt-map"></div>
+      ${row.progress ? steps(row) : btn("btTree", "Открыть билд на дереве ↗", row.id, "bp-outline")}
+    </details>`;
+  }
   function preview(row) {
     const { hero, loadout: p, ids } = row.build,
       gem = p.skills[p.main];
@@ -256,9 +568,9 @@
     return `<div class="bt-cover">
       <img alt="" class="bt-cover-art" src="${e(asset(hero))}"/>
       ${btn("btBack", svg("back") + "К списку", "", "bt-back")}
-      <div class="bt-role">${e(row.heroName)} · ${e(row.ascName)}</div>
+      <div class="bt-role">${e(row.heroName)} ${row.progress && !row.build.asc ? "→" : "·"} ${e(row.ascName)}</div>
       <h2>${e(row.title)}</h2>
-      <div class="bt-chips"><span>Ур. ${p.level}</span><span>${e(row.style)}</span><span>${e(row.element)}</span></div>
+      <div class="bt-chips"><span>Ур. ${p.level}</span>${row.target && row.target.gem !== row.gem ? `<span>Сейчас · ${e(name(row.gem))}</span>` : `<span>${e(row.style)}</span><span>${e(row.element)}</span>`}</div>
       <div class="bt-buttons">
         ${btn("btApply", "Открыть билд " + svg("arrow"), row.id, "gold")}
         <button type="button" data-act="btCompare" aria-pressed="${compare}" title="Сравнить с текущей сборкой">${svg("compare")}Сравнить</button>
@@ -266,16 +578,14 @@
         ${star(row)}
       </div>
     </div>
+    ${row.progress ? `${instruction(row)}<div class="bt-info bt-early">${treePreview(row)}</div>` : ""}
     <div id="btStats" aria-live="polite"></div>
     <div class="bt-info">
-      <p>${e(row.play)}</p>
+      ${row.progress && !row.progress.endgame ? "" : `<p>${e(row.play)}</p>`}
       <div class="bt-group"><b>${e(name(row.gem))}</b><span>Камни поддержки · ${support.length}</span></div>
       <div class="bt-supports">${support.map((g) => namedIcon(g, "gem")).join("")}</div>
-      <p class="bt-tip">${e(row.focus)}</p>
-      <details id="btTreePreview"><summary>Дерево навыков · ${count(ids.length, "узел", "узла", "узлов")}</summary>
-        <div class="bt-map"></div>
-        ${btn("btTree", "Открыть билд на дереве ↗", row.id, "bp-outline")}
-      </details>
+      ${row.progress && !row.progress.endgame ? `<details class="bt-goal"><summary>Как играть в целевой сборке · ур. ${row.target.build.loadout.level}</summary><p>${e(row.play)}</p><p class="bt-tip">${e(row.focus)}</p></details>` : `<p class="bt-tip">${e(row.focus)}</p>`}
+      ${row.progress ? "" : treePreview(row)}
       <details id="btGear"><summary>${count(equipment.length, "предмет", "предмета", "предметов")} · ${count(p.skills.length, "умение", "умения", "умений")}</summary>
         <div class="bt-items">${equipment.map((s) => gearEntry(s, p.gear[s])).join("")}</div>
         <div class="bt-items">${p.skills.map(skillEntry).join("")}</div>
@@ -286,20 +596,44 @@
         <p>Подборка для версии 1.0 от 18 декабря 2026 года по гайдам и публичным сборкам PoB. Учитывали популярность направлений на ${link(["ARPG Meta", "https://arpgmeta.com/poe-2-1-0-best-builds/"])} и рекомендации ${link(["Mobalytics", "https://mobalytics.gg/poe-2/tier-list"])}. Порядок в списке не означает место в рейтинге.</p>
         <p>Доли восхождений взяты из первой десятки ${link(["poe.ninja", "https://poe.ninja/poe2/builds/conquerorsofwraeclast"])} по 123 810 персонажам торговой лиги Conquerors of Wraeclast. Для остальных доля неизвестна.</p>
         <p>Это адаптации для нашего каталога с одним комплектом оружия. Экипировка, очки, уровни, камни и иногда восхождения изменены. В каждом билде проверены дерево, требования и основная связка. «Первые карты» — до 82 уровня включительно.</p>
+        ${
+          row.progress
+            ? `<p>В начале списка — сборки под ваш класс, восхождение и знакомые узлы, с доступным основным умением и близким уровнем цели. Для прокачки мы составили связные маршруты по деревьям гайдов. Экипировка и камни на промежуточных уровнях служат примером. Наличие камней, слотов и предметов зависит от прохождения.</p>
+          <p>Каждый уровень после первого даёт очко. До 24 очков дают задания ${link(["кампании", "https://guidesofexile.com/poe2/kampagne"])}. Ещё до 8 очков дают ${link(["испытания восхождения", "https://poe2db.tw/Ascendancy_class"])}. Автоматические значения приблизительные.</p>`
+            : ""
+        }
         <p>Показан урон выбранного умения по обычной цели. Урон серий, приспешников и вторичных эффектов может отличаться. Неучтённые свойства PoB перечислены в редакторе.</p>
       </details>
     </div>`;
   }
   // Draw the two allocations separately. Ascendancies are far outside the
   // main tree. Reuse its real node positions and curves without moving it.
-  function allocation(build) {
-    const { graph, start, ascStart, edges } = buildGraph(build);
-    const taken = new Set([start.id, ascStart.id, ...build.ids]);
+  function allocation(row) {
+    const { build, progress } = row;
+    const { graph, start, ascStart, edges } = mapped || buildGraph(build);
+    const future = new Set(
+      progress
+        ? [
+            ...progress.order.slice(
+              progress.passive.length,
+              progress.passive.length + 3,
+            ),
+            ...progress.ascOrder.slice(
+              progress.ascIds.length,
+              progress.ascIds.length + 2,
+            ),
+          ]
+        : [],
+    );
+    const taken = new Set([start.id, ascStart?.id, ...build.ids, ...future]);
     const list = build.ids.map((id) => graph[id]);
     function mapPart(root, ascended, label) {
+      if (!root) return "";
       const points = [
         root,
-        ...list.filter((n) => !!n.ascendancyName === ascended),
+        ...list
+          .concat([...future].map((id) => graph[id]))
+          .filter((n) => !!n.ascendancyName === ascended),
       ];
       const xs = points.map((n) => n.x),
         ys = points.map((n) => n.y);
@@ -307,10 +641,11 @@
         y = Math.min(...ys);
       const width = Math.max(...xs) - x,
         height = Math.max(...ys) - y;
-      const size = Math.max(width, height) / 100;
+      const size = Math.max(750, width, height) / 100;
       const pad = size * 6;
       const gold = ascended ? "#c8a7fc" : "#f0c981";
-      let path = "";
+      let path = "",
+        upcoming = "";
       for (const [a, b, arc] of edges) {
         if (
           a.hideConnection ||
@@ -320,19 +655,21 @@
           !taken.has(b.id)
         )
           continue;
-        path += "M" + a.x + " " + a.y;
+        let edge = "M" + a.x + " " + a.y;
         if (arc) {
           const [cx, cy] = arc;
           const radius = Math.hypot(a.x - cx, a.y - cy);
           const sweep =
             (a.x - cx) * (b.y - cy) - (a.y - cy) * (b.x - cx) >= 0 ? 1 : 0;
-          path += `A${radius} ${radius} 0 0 ${sweep} `;
-        } else path += "L";
-        path += b.x + " " + b.y;
+          edge += `A${radius} ${radius} 0 0 ${sweep} `;
+        } else edge += "L";
+        edge += b.x + " " + b.y;
+        if (future.has(a.id) || future.has(b.id)) upcoming += edge;
+        else path += edge;
       }
       const dots = points
         .map((n) => {
-          const attr = build.attrs[n.id];
+          const attr = build.attrs[n.id] ?? progress?.choices[n.id];
           const title =
             attr != null
               ? "+5 · " + labels[attr]
@@ -349,10 +686,11 @@
                 : n.isNotable
                   ? 1.15
                   : 0.76;
-          return `<circle cx="${n.x}" cy="${n.y}" r="${size * radius}" fill="${colors[attr] || (n === root ? "#fff" : big ? gold : "#302e34")}" stroke="${gold}" stroke-width="${size * 0.35}"><title>${e(title)}</title></circle>`;
+          return `<circle ${future.has(n.id) ? 'opacity=".38"' : n !== root && progress ? `data-node="${n.id}"` : ""} cx="${n.x}" cy="${n.y}" r="${size * radius}" fill="${colors[attr] || (n === root ? "#fff" : big ? gold : "#302e34")}" stroke="${gold}" stroke-width="${size * 0.35}"><title>${future.has(n.id) ? "Дальше · " : ""}${e(title)}</title></circle>`;
         })
         .join("");
       return `<div><svg viewBox="${x - pad} ${y - pad} ${width + pad * 2} ${height + pad * 2}" role="img" aria-label="${e(label)}">
+        ${upcoming ? `<path d="${upcoming}" fill="none" stroke="${gold}" opacity=".35" stroke-dasharray="${size}" stroke-width="${size * 0.6}"/>` : ""}
         <path d="${path}" fill="none" stroke="${gold}" stroke-opacity=".8" stroke-width="${size * (ascended ? 1 : 0.5)}"/>${dots}
       </svg><span>${e(label)}</span></div>`;
     }
@@ -361,9 +699,19 @@
       mapPart(
         start,
         false,
-        "Пассивные · " + cost(list, false) + " / " + limit(list),
+        "Пассивные · " +
+          cost(list, false) +
+          " / " +
+          (progress?.points ?? limit(list)),
       ) +
-      mapPart(ascStart, true, "Восхождение · " + cost(list, true) + " / 8") +
+      mapPart(
+        ascStart,
+        true,
+        "Восхождение · " +
+          cost(list, true) +
+          " / " +
+          (progress?.cap.ascend ?? 8),
+      ) +
       (keys.length ? `<span>${keys.map(e).join(" · ")}</span>` : "")
     );
   }
@@ -374,7 +722,7 @@
       box.innerHTML = pending;
       return;
     }
-    const p = selected.build.loadout;
+    const p = displayed.build.loadout;
     const a = BuildResults.data(p, result);
     const fields = [
       ["CombinedDPS", "DPS"],
@@ -422,14 +770,43 @@
   function showDetail() {
     const el = by("btPreview");
     el.hidden = !selected;
-    el.innerHTML = selected ? preview(selected) : "";
+    selectedNode = undefined;
+    displayed = selected ? L.adapt(selected, profile) : null;
+    if (displayed?.progress && mappedGuide !== selected) {
+      mapped = buildGraph(selected.build);
+      mappedGuide = selected;
+    } else if (!displayed?.progress) {
+      mapped = null;
+      mappedGuide = null;
+    }
+    el.innerHTML = displayed ? preview(displayed) : "";
     const tree = by("btTreePreview");
-    if (tree)
-      tree.addEventListener("toggle", () => {
-        const box = tree.querySelector(".bt-map");
-        if (tree.open && tree.isConnected && selected && !box.hasChildNodes())
-          box.innerHTML = allocation(selected.build);
-      });
+    if (tree) {
+      const box = tree.querySelector(".bt-map");
+      const paintTree = () => {
+        if (tree.open && tree.isConnected && displayed && !box.hasChildNodes())
+          box.innerHTML = allocation(displayed);
+      };
+      tree.addEventListener("toggle", paintTree);
+      if (displayed.progress) {
+        paintTree();
+        const b = displayed.build;
+        const first = b.ids.findIndex(
+          (id) =>
+            b.hero !== state.hero ||
+            !state.ids.includes(id) ||
+            state.attrs[id] !== b.attrs[id],
+        );
+        selectStep(Math.max(0, first), false);
+        box.addEventListener("click", (ev) => {
+          const key = ev.target.closest("[data-node]")?.dataset.node;
+          if (key) selectStep(b.ids.indexOf(key));
+        });
+        by("btSteps")?.addEventListener("toggle", () =>
+          selectStep(+by("btStepRange").value - 1, false),
+        );
+      }
+    }
     form().classList.toggle("bt-open", !!selected && detail);
     syncLocation();
     if (selected) el.scrollTop = 0;
@@ -445,7 +822,13 @@
         (!filters.stars || favorites.has(row.id)) &&
         terms.every((q) => row.search.includes(q)),
     );
+    if (profile) {
+      const ranks = new Map(rows.map((r) => [r, score(r)]));
+      rows.sort((a, b) => ranks.get(b) - ranks.get(a));
+    }
+    recommended = rows[0];
     if (reset || !rows.includes(selected)) selected = rows[0];
+    if (!selected) detail = false;
     const prompt =
       filters.stars && !favorites.size
         ? "Отметьте звёздочкой понравившиеся билды."
@@ -455,7 +838,8 @@
       " · " +
       rows.length +
       " из " +
-      total(filters.hero);
+      total(filters.hero) +
+      (profile ? " · Ур. " + profile.level : "");
     const resetBtn = form().querySelector('[data-act="btReset"]');
     resetBtn.hidden = !Object.values(filters).some(Boolean);
     by("btList").innerHTML = rows.length
@@ -475,7 +859,17 @@
     refresh = onSelection;
     redraw();
   }
+  function input(el) {
+    if (el.id === "btLevel") return setLevel();
+    if (el.id === "btQuery") return filter(el);
+    if (el.id === "btStepRange") return selectStep(+el.value - 1);
+  }
   function filter(el) {
+    if (["btLevel", "btBonus", "btAscPoints"].includes(el.id)) {
+      if (el.id === "btLevel" && !el.value && !el.validity.badInput)
+        return click("btClearLevel");
+      return setLevel();
+    }
     const k = el.id === "btQuery" ? "search" : el.dataset.bt;
     if (!k || filters[k] === el.value) return;
     filters[k] = el.value;
@@ -485,6 +879,36 @@
   function click(act, id) {
     const root = by("build");
     switch (act) {
+      case "btJump": {
+        const target = by(id);
+        if (target.tagName === "DETAILS") target.open = true;
+        target.scrollIntoView({ block: "start" });
+        return;
+      }
+      case "btPrev":
+        return selectStep(+by("btStepRange").value - 2);
+      case "btNext":
+        return selectStep(+by("btStepRange").value);
+      case "btStep":
+        return selectStep(displayed.build.ids.indexOf(id));
+      case "btMatch":
+        return setLevel(true);
+      case "btMine":
+        Object.assign(filters, {
+          hero: state.hero,
+          style: "",
+          stage: "",
+          search: "",
+          stars: false,
+        });
+        by("btQuery").value = by("bt-stage").value = by("bt-style").value = "";
+        by("btLevel").value = ownLevel();
+        return setLevel(true);
+      case "btClearLevel":
+        profile = null;
+        by("btLevel").value = "";
+        by("btRewards").innerHTML = rewards();
+        return redraw();
       case "btPick": {
         selected = catalog.find((r) => r.id === id);
         detail = true;
@@ -541,6 +965,8 @@
         form()
           .querySelector('[data-act="btCompare"]')
           .setAttribute("aria-pressed", compare);
+        if (profile && compare)
+          by("btStats").scrollIntoView({ block: "center" });
         return refresh();
       case "btLink":
         return copy();
@@ -567,11 +993,14 @@
     mount,
     click,
     filter,
+    input,
+    forCharacter,
+    step: () => selectedNode,
     syncLocation,
     stats,
-    selection: () => (isOpen() ? selected : undefined),
+    selection: () => (isOpen() ? displayed : undefined),
     visible: () =>
-      isOpen() && (!compact.matches || detail) ? selected : undefined,
+      isOpen() && (!compact.matches || detail) ? displayed : undefined,
     comparing: () => compare,
     ready: () => !!catalog,
   };

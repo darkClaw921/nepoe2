@@ -245,9 +245,30 @@
     galleryDraft = null;
     Top.syncLocation(tab);
   }
-  function applyGuide(id, toTree) {
+  function openGuides(level) {
+    Top.forCharacter(
+      state.hero,
+      level ??
+        state.progression?.level ??
+        (!state.loadout?.example && state.loadout?.level),
+      state.progression,
+    );
+    if (opened) return setView("top");
+    // A tree undo can replace the draft while the gallery is hidden.
+    galleryDraft = state;
+    view = "top";
+    root.scrollTop = 0;
+    by("buildTab").click();
+  }
+  function applyGuide(id, toTree, treeOnly = false) {
     const guide = Top.selection();
-    if (!guide || guide.id !== id) return;
+    if (
+      !guide ||
+      guide.id !== id ||
+      (treeOnly && state.hero !== guide.build.hero)
+    )
+      return;
+    const step = Top.step();
     const apply = () => {
       record();
       pinned =
@@ -256,13 +277,26 @@
       view = "plan";
       craft = null;
       root.scrollTop = 0;
-      restore(structuredClone(guide.build));
+      const build = structuredClone(guide.build);
+      if (treeOnly) {
+        build.loadout = {
+          ...structuredClone(plan),
+          level: build.loadout.level,
+        };
+        if (state.character) build.character = state.character;
+      }
+      restore(build);
       if (toTree) {
         by("treeTab").click();
-        fitTree([
-          start,
-          ...state.ids.map((id) => graph[id]).filter((n) => !n.ascendancyName),
-        ]);
+        if (step && state.ids.includes(step))
+          routeFocus(state.ids.indexOf(step));
+        else
+          fitTree([
+            start,
+            ...state.ids
+              .map((id) => graph[id])
+              .filter((n) => !n.ascendancyName),
+          ]);
       } else home();
       toast(
         "Открыт билд «" + guide.title + "». Вернуть прежний можно кнопкой ↶",
@@ -277,11 +311,14 @@
       return apply();
     P.confirm(
       "Открыть «" + guide.title + "»?",
-      "Будут заменены дерево, предметы, умения и условия боя в черновике. Предыдущий билд можно вернуть кнопкой ↶. Сохранённые копии останутся в «Моих билдах»." +
+      (treeOnly
+        ? "Изменятся уровень, дерево и восхождение. Ваши вещи, умения и условия боя сохранятся. Проверьте их требования после смены дерева."
+        : "Будут заменены дерево, предметы, умения и условия боя в черновике.") +
+        " Предыдущий билд можно вернуть кнопкой ↶. Сохранённые копии останутся в «Моих билдах»." +
         (craft
           ? " Неприменённые изменения предмета в крафте будут потеряны."
           : ""),
-      "Открыть билд",
+      treeOnly ? "Применить дерево" : "Открыть билд",
       apply,
     );
   }
@@ -358,6 +395,15 @@
     plan = K.sanitize({ ...next, example });
     craft = null;
     state.loadout = plan;
+    if (state.progression && state.progression.level !== plan.level) {
+      state.progression = { ...state.progression, level: plan.level };
+      toast("Уровень изменён. Обновите дерево через «Маршрут прокачки».");
+      if (back) {
+        view = "plan";
+        root.scrollTop = 0;
+      }
+      return refresh();
+    }
     write("poe-draft", state);
     by("undo").disabled = false;
     by("redo").disabled = true;
@@ -462,10 +508,12 @@
     );
   }
   function click(act, key) {
-    if (view === "top" && (act === "btApply" || act === "btTree"))
-      return applyGuide(key, act === "btTree");
+    if (view === "top" && ["btApply", "btTree", "btTreeOnly"].includes(act))
+      return applyGuide(key, act !== "btApply", act === "btTreeOnly");
     if (view === "top" && act.startsWith("bt")) return Top.click(act, key);
     switch (act) {
+      case "levelGuide":
+        return openGuides(plan.level);
       case "reload":
         return show();
       case "retry":
@@ -661,6 +709,8 @@
     const el = event.target.closest("button[data-act]");
     if (!el || el.disabled) return;
     try {
+      if (view === "top" && el.dataset.step)
+        Top.click("btStep", el.dataset.step);
       click(el.dataset.act, el.dataset.key);
     } catch (err) {
       toast(err.message);
@@ -676,7 +726,7 @@
   });
   root.addEventListener("input", (event) => {
     const el = event.target;
-    if (view === "top" && el.id === "btQuery") return Top.filter(el);
+    if (view === "top") return Top.input(el);
     if (el.id === "bpModQuery") {
       craft.q = el.value;
       C.search(craft);
@@ -684,6 +734,15 @@
     if (el.type === "range") el.nextElementSibling.value = el.value;
   });
   document.addEventListener("keydown", (event) => {
+    if (
+      opened &&
+      view === "top" &&
+      event.target.id === "btLevel" &&
+      event.key === "Enter"
+    ) {
+      event.preventDefault();
+      return Top.click("btMatch");
+    }
     if (
       !opened ||
       dialog.open ||
@@ -711,6 +770,7 @@
     }
   });
   window.Planner = {
+    openGuides,
     show,
     hide,
     treeChanged,

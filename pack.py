@@ -20,6 +20,7 @@ for sheet in ("style.css", "assets/build.css", "assets/build-top.css"):
     )
 for script in (
     "assets/tree.js",
+    "assets/build-level.js",
     "app.js",
     "import.js",
     "assets/loot-data.js",
