@@ -68,6 +68,24 @@ def run():
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(local + "/?tab=loot")
+        page.locator("#lootPalettes button").last.click()
+        page.click("#lootCopyCode")
+        page.wait_for_selector('#toast:has-text("Код фильтра скопирован")')
+        with page.expect_download() as exported:
+            page.click("#lootExport")
+        assert (
+            page.evaluate("navigator.clipboard.readText()")
+            == exported.value.path().read_text()
+        )
+        page.evaluate(
+            "Object.defineProperty(navigator, 'clipboard', {value: undefined, configurable: true})"
+        )
+        page.click("#lootCopyCode")
+        assert page.locator("dialog textarea").evaluate(
+            "el=>el.value.slice(el.selectionStart,el.selectionEnd)"
+        ) == page.text_content("#lootCode")
+        page.click("#close")
+        page.evaluate("delete navigator.clipboard")
         page.click("#lootConsole")
         page.get_by_text("Войти через Path of Exile").click()
         page.get_by_text("Установить в аккаунт").click()
@@ -98,7 +116,7 @@ def run():
         server.CLIENT = ""
         page.reload()
         page.click("#lootConsole")
-        page.get_by_text("Скопировать код").click()
+        page.get_by_text("Скопировать код", exact=True).click()
         assert page.evaluate("navigator.clipboard.readText()") == page.text_content(
             "#lootCode"
         )

@@ -1394,6 +1394,10 @@ body:has(#loot:not([hidden])) header > button {
     z-index: 2;
     min-height: 176px;
   }
+  .lootBar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   #loot .lootBar button {
     padding: 0 5px;
     flex: 1;

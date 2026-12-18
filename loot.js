@@ -1341,6 +1341,23 @@ const openLoot = (() => {
       commit();
     };
   ui("Console").onclick = () => openConsoleSync(filter.name, compile(filter));
+  ui("CopyCode").onclick = async () => {
+    const code = ui("Code").textContent;
+    try {
+      await navigator.clipboard.writeText(code);
+      toast("Код фильтра скопирован");
+    } catch {
+      modal("Код фильтра", "Скопируйте выделенный текст вручную.");
+      const raw = document.createElement("textarea");
+      raw.readOnly = true;
+      raw.rows = 10;
+      raw.value = code;
+      raw.setAttribute("aria-label", "Код фильтра");
+      body.append(raw);
+      raw.focus();
+      raw.select();
+    }
+  };
   ui("Export").onclick = () => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
