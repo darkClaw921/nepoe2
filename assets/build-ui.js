@@ -241,7 +241,14 @@
     const list = p.skills
       .map((r, i) => {
         const x = K.gem(r.id);
-        return `<div class="bp-active-row ${p.main === i ? "bp-current" : ""}">${btn("main", `${icon(x, "gem")}<span><span>${e(name(x))}</span><span class="bp-hint">${e(gemTypes[x.type] || x.type)} · Ур. ${r.level}${r.include ? " · Σ" : ""}${r.enabled ? "" : " · выкл."}</span></span>`, i, "bp-grow", name(x) + " · Сделать основным")}
+        const source = K.grantKind(r);
+        const kind =
+          source === "tree"
+            ? "С дерева"
+            : source
+              ? "От предмета"
+              : "Ур. " + r.level;
+        return `<div class="bp-active-row ${p.main === i ? "bp-current" : ""}">${btn("main", `${icon(x, "gem")}<span><span>${e(name(x))}</span><span class="bp-hint">${e(gemTypes[x.type] || x.type)} · ${kind}${r.include ? " · Σ" : ""}${r.enabled ? "" : " · выкл."}</span></span>`, i, "bp-grow", name(x) + " · Сделать основным")}
      ${i === p.main ? '<span class="bp-rune">Основное</span>' : toggle("enabled:" + i, "Вкл.", r.enabled)}${btn("dropSkill", "×", i, "bp-x", "Убрать " + name(x))}</div>`;
       })
       .join("");
@@ -258,7 +265,7 @@
        ${d.weapon ? '<div class="bp-required">Нужно оружие · ' + e(weaponText(d.weapon)) + "</div>" : ""}
        ${d.desc ? `<details id="bpDesc"><summary>Описание умения</summary><p>${multiline(d.desc)}</p></details>` : ""}
      </div>
-     <div class="bp-fields">${field("gemLevel", "Уровень камня", g.level, 1, Math.min(40, d.max + 1))}${field("gemQuality", "Качество, %", g.quality, 0, 30)}</div>
+     ${K.grantKind(g) ? '<p id="bpGrantInfo">Проверяю источник умения…</p>' : `<div class="bp-fields">${field("gemLevel", "Уровень камня", g.level, 1, Math.min(40, d.max + 1))}${field("gemQuality", "Качество, %", g.quality, 0, 30)}</div>`}
      <div id="bpModes"></div>
      <div class="bp-row bp-support-title"><h3>Камни поддержки</h3><span class="bp-hint">${g.supports.length} / 5</span></div>
      ${g.supports

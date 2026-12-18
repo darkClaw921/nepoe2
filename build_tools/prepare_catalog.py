@@ -187,6 +187,7 @@ def read_pages(work):
 
 def gems(work, cards):
     raw = json.loads((work / "gems.json").read_text())
+    grants = json.loads((work / "grants.json").read_text())
     table = {}
     missing = []
     for ident, g in sorted(raw.items()):
@@ -216,6 +217,7 @@ def gems(work, cards):
                 max=g["naturalMaxLevel"],
                 game=g["gameId"].split("/")[-1],
                 effect=g["grantedEffectId"],
+                grant=grants.get(ident),
                 url=en["href"],
             )
         )
@@ -253,6 +255,25 @@ def items(work, cards, pools):
             continue
         implicit = item.get("implicit", "")
         local = ru["implicit"]
+        # The amulet bases have a single rolled skill, not a simultaneous
+        # grant of every entry in the data file.
+        choices = []
+        if "{variant:" in implicit:
+            common = []
+            for line in implicit.splitlines():
+                if line.startswith("{variant:"):
+                    skill = line.split("Grants Skill: Level (1-20) ")[1]
+                    eng, loc, _ = cards["gem"][norm(skill)]
+                    assert loc["name"] in local and eng["name"] == skill
+                    choices.append([skill, loc["name"]])
+                else:
+                    common.append(line)
+            implicit = "\n".join(common)
+            local = "\n".join(
+                line
+                for line in local.splitlines()
+                if not line.startswith("Дарует умение:")
+            )
         key = ident.split("/")[-1]
         assert key not in table
         table[key] = compact(
@@ -273,6 +294,7 @@ def items(work, cards, pools):
                 armour=item.get("armour"),
                 implicit=implicit,
                 implicitRu=local if implicit else "",
+                choices=choices,
                 spirit=item.get("spirit"),
                 flask=item.get("flask"),
                 charm=item.get("charm"),

@@ -418,10 +418,10 @@
         craft = null;
         return setView("plan");
       case "granted": {
-        const [id, level] = key.split(":");
+        const [id, level, grant] = key.split(":");
         return update((next) => {
           next.main = next.skills.length;
-          next.skills.push(K.skill(id, Number(level)));
+          next.skills.push({ ...K.skill(id, Number(level)), grant });
         });
       }
       case "pickSkill":

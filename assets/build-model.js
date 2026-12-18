@@ -99,8 +99,19 @@
   );
   const db = () => window.BUILD_DB;
   const has = (dict, id) => typeof id === "string" && Object.hasOwn(dict, id);
-  const base = (item) => item && db().bases[item.base],
-    info = (item) => item && (db().uniques[item.unique] || base(item));
+  const base = (item) => item && db().bases[item.base];
+  function info(item) {
+    if (!item) return;
+    const def = db().uniques[item.unique] || base(item);
+    const choice = def.choices?.[item.choice];
+    if (!choice) return def;
+    return {
+      ...def,
+      implicit: def.implicit + "\nGrants Skill: Level (1-20) " + choice[0],
+      implicitRu:
+        def.implicitRu + "\nДарует умение: Уровень (1-20) " + choice[1],
+    };
+  }
   const pool = (item) => db().pools[base(item).page];
   const affix = (id) => db().mods[id],
     gem = (id) => db().gems[id];
@@ -159,6 +170,9 @@
     if (variant) {
       item.unique = id;
       item.explicit = clampValues(variant.explicit);
+    } else if (b.choices) {
+      item.choice = 0;
+      item.implicit = clampValues(info(item).implicit);
     }
     return item;
   };
@@ -507,6 +521,7 @@
     include: false,
     count: 1,
   });
+  const grantKind = (g) => g && (gem(g.id)?.grant || g.grant);
   function blank() {
     return {
       level: 20,
@@ -596,6 +611,7 @@
         })),
       main: Math.max(0, selected) + 1,
       skills: order.map(({ g }) => ({
+        grant: grantKind(g),
         active: g.active,
         include: g.include,
         count: g.count,
@@ -689,6 +705,8 @@
       x.quality = b.quality ? int(row.quality, 0, 30) : 0;
       if (row.corrupt) x.corrupt = true;
       if (row.active) x.active = true;
+      if (b.choices && !unique)
+        x.choice = int(row.choice, -1, b.choices.length - 1, -1);
       x.implicit = clampValues(info(x).implicit, row.implicit);
       if (unique) x.explicit = clampValues(info(x).explicit, row.explicit);
       else {
@@ -739,7 +757,8 @@
       r.enabled = g.enabled !== false;
       r.include = g.include === true;
       r.count = int(g.count, 1, 100, 1);
-      r.quality = int(g.quality, 0, 30);
+      if (["item", "tree"].includes(g.grant)) r.grant = g.grant;
+      r.quality = grantKind(r) ? 0 : int(g.quality, 0, 30);
       for (const key of ["set", "part", "active", "stages"])
         if (g[key]) r[key] = int(g[key], 1, 100);
       if (/^[a-zA-Z0-9_]{1,100}$/.test(g.effect || "")) r.effect = g.effect;
@@ -810,6 +829,7 @@
     simulate,
     rawItem,
     skill,
+    grantKind,
     blank,
     starter,
     request,

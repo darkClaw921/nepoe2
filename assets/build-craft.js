@@ -185,6 +185,7 @@
     ${x.corrupt ? '<div class="bp-issues">Осквернённый или отражённый предмет. Изменения недоступны.</div>' : ""}
     ${x.unknown?.length ? `<div class="bp-issues">Не распознано, исключено из расчёта${x.unknown.map((t) => "<div>" + e(t) + "</div>").join("")}${btn("discardUnknown", "Убрать эти строки", "", "bp-link")}</div>` : ""}
     ${over ? '<div class="bp-issues">Уровень или редкость не подходят для выбранных свойств. Уберите лишние или измените параметры.</div>' : ""}
+    ${info.choices ? select("choice", "Встроенное умение", Object.fromEntries([...(x.choice === -1 ? [["-1", "Не определено"]] : []), ...info.choices.map((pair, i) => [i, pair[1]])]), x.choice, "", x.corrupt) : ""}
     ${fixed("implicit", "bp-implicit")}${fixed("explicit", "bp-fixed bp-explicit")}
     ${
       x.unique
@@ -463,6 +464,13 @@
         scale;
       row[index] = v;
       edit(c, next, "Значение изменено на " + v);
+    } else if (key === "choice") {
+      const next = {
+        ...x,
+        choice: K.int(value, 0, K.base(x).choices.length - 1),
+      };
+      next.implicit = K.clampValues(K.info(next).implicit, x.implicit);
+      edit(c, next, "Выбрано · " + K.base(x).choices[next.choice][1]);
     } else if (key === "itemActive")
       edit(
         c,

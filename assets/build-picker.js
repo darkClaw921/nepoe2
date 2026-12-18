@@ -69,6 +69,7 @@
               d.implicitRu,
               d.explicit,
               d.explicitRu,
+              d.choices?.flat().join(" "),
               baseStats(b),
             ].join(" "),
           ),
@@ -205,11 +206,17 @@
                 x.unique ? name(b) : K.types[b.type],
                 requirements({ ...b, level: x.lvl }),
                 baseStats(b),
+                d.choices ? "Встроенное умение · 1 из " + d.choices.length : "",
               ]
                 .filter(Boolean)
                 .join(" · ")
             : [
                 d.tier ? "Тир " + d.tier : "",
+                d.grant === "item"
+                  ? "От предмета"
+                  : d.grant === "tree"
+                    ? "С дерева"
+                    : "",
                 d.tags || gemTypes[d.type],
                 weaponText(d.weapon),
               ]

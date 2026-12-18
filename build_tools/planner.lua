@@ -107,8 +107,10 @@ end
 local function skills(input,warnings)
     local tab = build.skillsTab
     wipeTable(tab.socketGroupList)
+    wipeTable(tab.skillSets[tab.activeSkillSetId].removedSocketGroupList)
     for index,group in ipairs(input.skills) do
         local node = {elem="Skill",attrib={enabled=tostring(group.enabled~=false),set1="true",set2="true",set3="true",
+            source=group.binding and group.binding.source,slot=group.binding and group.binding.slot,
             includeInFullDPS=tostring(group.include==true),groupCount=group.count or 1,mainActiveSkill=group.active or 1}}
         for i, link in ipairs(group.links) do
             local gem = data.gems[link.id]
@@ -157,6 +159,61 @@ local function describe(skill)
     return {id=effect.id,name=effect.name,sets=sets,parts=parts}
 end
 
+-- Read the active weapon set after PoB has applied the level and attribute
+-- limits. Skills from passive nodes also use the character's actual level.
+local function grants()
+    local result = {}
+    for _,group in ipairs(build.skillsTab.socketGroupList) do
+        local active = group.gemList[1]
+        if active and group.source and (active.fromItem or active.fromTree)
+            and group.usingSkillSet == 1 then
+            result[#result+1] = {id=active.skillId, level=active.level, slot=group.slot,
+                source=group.source, kind=active.fromTree and "tree" or "item",
+                node=group.sourceNode and group.sourceNode.id, noSupports=group.noSupports}
+        end
+    end
+    return result
+end
+
+local function resolveGrants(input, warnings)
+    local available
+    local groups, main = {}, 1
+    for index, group in ipairs(input.skills) do
+        if group.grant then
+            -- Resolve the source before loading any gem links. Otherwise PoB's
+            -- legacy migration can treat a missing item skill as a regular gem.
+            if not available then
+                skills({skills={}},warnings)
+                options(input)
+                build.calcsTab.calcs.buildOutput(build,"MAIN")
+                available=grants()
+                wipeGlobalCache()
+            end
+            local link=group.links[1]
+            local gem=data.gems[link.id]
+            for _,grant in ipairs(available) do
+                if gem and grant.id==gem.grantedEffectId and grant.kind==group.grant
+                    and (not group.binding or grant.level>group.binding.level) then
+                    group.binding=grant
+                end
+            end
+            if group.binding then
+                link.level=group.binding.level
+                link.quality=0
+                if group.binding.noSupports then group.links={link} end
+            else
+                warnings[#warnings+1]="grant:"..link.id..":"..group.grant
+                if index==input.main then input.missingMain=true end
+            end
+        end
+        if not group.grant or group.binding then
+            groups[#groups+1]=group
+            if index==input.main then main=#groups end
+        end
+    end
+    input.skills, input.main = groups, main
+end
+
 local function report(env, input, warnings)
     local player=env.player
     local main=player.mainSkill
@@ -164,21 +221,25 @@ local function report(env, input, warnings)
         warnings=warnings, compatible={}, modes={}, linked={}, name=main.activeEffect.grantedEffect.name,
         level=main.activeEffect.level, reason=main.disableReason, disabled=(main.activeEffect.statSet.skillFlags or {}).disable or false,
         ascend=build.spec.curAscendClassName, class=build.spec.curClassName}
+    result.grants = grants()
     result.items = {}
     for _,entry in ipairs(input.gear) do
         local item = entry.equipped
         if item then
             local stats = numbers(item.weaponData and item.weaponData[entry.slot=="Weapon 2" and 2 or 1] or item.armourData)
-            stats.skills={}
-            for _,skill in ipairs(item.grantedSkills or {}) do
-                stats.skills[#stats.skills+1] = {id=skill.skillId,level=skill.level}
-            end
             result.items[entry.slot]=stats
         end
     end
     result.full = {}
     for _,item in ipairs(player.output.SkillDPS or {}) do
         result.full[#result.full+1]={name=item.name,count=item.count,dps=item.dps}
+    end
+    if input.missingMain then
+        result.missingMain=true
+        result.disabled=true
+        result.name, result.level, result.reason = nil, nil, nil
+        result.stats.CombinedDPS=0
+        return result
     end
     if main.activeStageCount then
         result.maxStages=main.skillModList:Sum("BASE", main.skillCfg, "Multiplier:"..main.activeEffect.grantedEffect.name:gsub("%s+", "").."MaxStages")
@@ -219,6 +280,7 @@ function planner(request)
     build.characterLevel=input.level
     importTree(input,warnings)
     equip(input.gear,warnings)
+    resolveGrants(input,warnings)
     skills(input,warnings)
     options(input)
     local env=build.calcsTab.calcs.buildOutput(build,"MAIN")

@@ -121,6 +121,22 @@
     );
     const item = K.itemFor(unique || id, !!unique);
     if (ilvl) item.ilvl = K.int(ilvl, 1, 100);
+    const choices = K.base(item).choices;
+    if (choices && !unique) {
+      const granted = rows.filter((s) =>
+        /(?:Grants Skill|Дарует умение):/i.test(s),
+      );
+      item.choice = choices.findIndex((names) =>
+        names.some((n) =>
+          granted.some((s) =>
+            K.normal(s)
+              .replace(/\s*\((?:implicit|собственное|неявное)\)$/, "")
+              .endsWith(" " + K.normal(n)),
+          ),
+        ),
+      );
+      item.implicit = K.clampValues(K.info(item).implicit);
+    }
     const def = K.info(item),
       b = K.base(item);
     item.quality = b.quality
@@ -320,6 +336,11 @@
       ...(selected(group, "SkillSet")?.querySelectorAll("Skill") || []),
     ].map((s, i) => ({
       enabled: at(s, "enabled") !== "false",
+      grant: /^Tree:/.test(at(s, "source"))
+        ? "tree"
+        : /^(Item:|Default Attack$)/.test(at(s, "source"))
+          ? "item"
+          : undefined,
       index: i,
       include: at(s, "includeInFullDPS") === "true",
       count: at(s, "groupCount") || 1,
@@ -500,6 +521,7 @@
       const group = K.skill(active.id, +active.level || 1);
       Object.assign(group, {
         quality: active.quality,
+        grant: g.grant,
         part: active.part,
         set: active.set,
         active: g.active,

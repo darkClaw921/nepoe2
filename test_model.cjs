@@ -134,6 +134,21 @@ assert(Object.keys(D.gems).length > 1000 && Object.keys(D.mods).length > 4000);
     withSpeed.mods.map((x) => x.values),
   );
   assert(!item.unknown);
+  for (const [id, { choices }] of Object.entries(D.bases)) {
+    if (!choices) continue;
+    const amulet = K.itemFor(id);
+    for (const [choice, [en]] of choices.entries()) {
+      amulet.choice = choice;
+      amulet.implicit = [15];
+      const text = K.rawItem(amulet);
+      assert.equal(text.match(/Grants Skill:/g).length, 1);
+      assert(text.endsWith("Level 15 " + en));
+      const parsed = BuildImport.itemFromText(text);
+      assert.equal(parsed.choice, choice);
+      assert.deepEqual(parsed.implicit, [15]);
+      assert(!parsed.unknown);
+    }
+  }
   const unknown = BuildImport.itemFromText(
     K.rawItem(withSpeed) + "\n<iframe onload=alert()>",
   );
@@ -151,6 +166,34 @@ assert(Object.keys(D.gems).length > 1000 && Object.keys(D.mods).length > 4000);
     assert.deepEqual(out.warnings, [], hero);
   }
   const witch = K.starter(1);
+  const granted = K.starter(1);
+  granted.level = 75;
+  granted.skills.unshift(K.skill("AscendancySummonInfernalHound"));
+  const infernalist = {
+    hero: 1,
+    asc: "Witch1",
+    ids: ["39470", "17754"],
+    attrs: {},
+  };
+  const hound = run(K.request(granted, infernalist));
+  assert(hound.grants.some((g) => g.node === 17754 && g.kind === "tree"));
+  assert(hound.minion.CombinedDPS > 0);
+  const missing = run(K.request(granted, { ...infernalist, ids: [] }));
+  assert(missing.missingMain && missing.disabled);
+  assert.equal(missing.stats.CombinedDPS, 0);
+  assert.equal(
+    run(K.request(granted, infernalist)).minion.CombinedDPS,
+    hound.minion.CombinedDPS,
+  );
+  granted.skills = [K.skill("Chaosbolt", 11)];
+  const wand = run(K.request(granted, infernalist));
+  granted.skills[0].supports.push({ id: "RapidCastingSupport", enabled: true });
+  assert(
+    run(K.request(granted, infernalist)).stats.CombinedDPS >
+      wand.stats.CombinedDPS,
+  );
+  delete granted.gear["Weapon 1"];
+  assert(run(K.request(granted, infernalist)).missingMain);
   const attributes = (choice) =>
     run(
       K.request(witch, {

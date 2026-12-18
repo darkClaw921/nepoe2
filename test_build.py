@@ -133,6 +133,38 @@ def check(browser, url, offline=False):
         assert abs(dps() - 26.75) < 0.001
         assert not page.is_visible("main")
         assert page.evaluate("state.loadout.example")
+        click("granted")
+        wand_dps = dps()
+        assert wand_dps > 40
+        assert "Увядший жезл · ур. 5" in page.inner_text("#bpGrantInfo")
+        click("slot", "Weapon 1")
+        set_value("value:implicit:0", 4)
+        assert 0 < dps() < wand_dps
+        click("apply")
+        dps()
+        assert "Увядший жезл · ур. 4" in page.inner_text("#bpGrantInfo")
+        click("slot", "Weapon 1")
+        click("unequip")
+        assert dps() == 0
+        assert "нет предмета" in page.inner_text("#bpSummary")
+        click("undo")
+        assert 0 < dps() < wand_dps
+        click("undo")
+        assert dps() == wand_dps
+        click("undo")
+        assert dps() == 26.75
+        click("slot", "Amulet")
+        page.fill("#bpQuery", "Lament Amulet")
+        click("choose", "FourAmuletB1a")
+        choose("choice", 2)
+        assert "Вестник льда" in page.inner_text(".bp-implicit")
+        assert page.locator('[data-field^="value:implicit:"]').count() == 1
+        click("apply")
+        dps()
+        assert "Вестник льда" in page.inner_text("#bpGranted")
+        assert "Северная броня" not in page.inner_text("#bpGranted")
+        click("undo")
+        assert dps() == 26.75
         # State changes made on the map have to affect the very next calculation.
         page.click("#treeTab")
         page.evaluate("choose(graph[4739]);choose(graph[22419])")

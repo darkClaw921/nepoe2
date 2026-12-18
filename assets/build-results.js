@@ -77,7 +77,7 @@
       s = r.stats,
       g = p.skills[p.main],
       d = g && K.gem(g.id);
-    if (g && (r.disabled || r.reason)) {
+    if (g && !r.missingMain && (r.disabled || r.reason)) {
       const reason = /[Ww]eapon|[Hh]and/.test(r.reason)
         ? "Не подходит оружие" +
           (d.weapon ? " · требуется " + weaponText(d.weapon) : "")
@@ -85,7 +85,7 @@
       list.push(reason);
     }
     if (!g) list.push("Выберите умение, чтобы рассчитать урон.");
-    if (g && r.level > g.level)
+    if (g && !K.grantKind(g) && r.level > g.level)
       list.push("С бонусами уровень умения " + r.level + ".");
     for (const [key, title] of Object.entries({
       Str: "силы",
@@ -136,6 +136,15 @@
       list.push("Третье кольцо не учтено. Для него нужна «Разверстая пядь».");
     for (const w of r.warnings) {
       const [type, key, ...parts] = w.split(":");
+      if (type === "grant") {
+        list.push(
+          name(K.gem(key.replace("Metadata/Items/Gems/SkillGem", ""))) +
+            (parts[0] === "tree"
+              ? " · нужен соответствующий узел дерева."
+              : " · нет предмета, который даёт это умение."),
+        );
+        continue;
+      }
       list.push(
         {
           slot: K.slotLabel(key) + " · не учтено.",
@@ -174,7 +183,7 @@
   function data(p, r) {
     if (!r) return {};
     const a = r.minion || r.stats,
-      hasSkill = p.skills.length > 0;
+      hasSkill = p.skills.length > 0 && !r.missingMain;
     return {
       ...r.stats,
       ...Object.fromEntries(
@@ -213,7 +222,8 @@
       ),
       CritMultiplier: hasSkill ? (a.CritMultiplier || 0) * 100 : null,
       Movement: ((r.stats.EffectiveMovementSpeedMod ?? 1) - 1) * 100,
-      CombinedDPS: hasSkill ? (r.disabled ? 0 : a.CombinedDPS || 0) : null,
+      CombinedDPS:
+        r.disabled || r.missingMain ? 0 : hasSkill ? a.CombinedDPS || 0 : null,
       ManaBalance:
         (r.stats.ManaRegen || 0) -
         (hasSkill ? r.stats.ManaPerSecondCost || 0 : 0),
@@ -282,6 +292,7 @@
     ["Movement", "Скорость передвижения", "%"],
   ];
   function hitTypes(r) {
+    if (r.missingMain) return {};
     const hand = r.minion ? r.minionHand : r.mainHand;
     return hand && Object.keys(hand).length ? hand : r.minion || r.stats;
   }
@@ -437,28 +448,58 @@
   function granted(p, r) {
     const area = by("bpGranted");
     if (!area) return;
-    const actions = [];
-    for (const [slot, v] of Object.entries(r?.items || {})) {
-      for (const grant of v.skills || []) {
-        const id = Object.keys(K.db().gems).find(
-          (id) => K.gem(id).effect === grant.id,
-        );
-        if (!id || p.skills.some((g) => g.id === id) || p.skills.length >= 16)
-          continue;
-        const level = K.int(grant.level, 1, K.gem(id).max);
-        actions.push(
-          btn(
-            "granted",
-            "+ " + e(name(K.gem(id))) + " · ур. " + level,
-            id + ":" + level,
-            "bp-link",
-            "Рассчитать умение · " + name(K.info(p.gear[slot])),
-          ),
-        );
-      }
+    const actions = new Map();
+    const current = p.skills[p.main],
+      source = by("bpGrantInfo");
+    let found;
+    for (const grant of r.grants || []) {
+      const label =
+        grant.kind === "tree"
+          ? nodes[grant.node]?.name || "Дерево"
+          : name(K.info(p.gear[grant.slot])) || K.slotLabel(grant.slot || "");
+      const id = Object.keys(K.db().gems).find(
+        (id) => K.gem(id).effect === grant.id,
+      );
+      if (!id) continue;
+      if (
+        source &&
+        K.gem(current.id).effect === grant.id &&
+        K.grantKind(current) === grant.kind &&
+        (!found || found.level < grant.level)
+      )
+        found = { ...grant, label };
+      if (
+        p.skills.some((g) => g.id === id) ||
+        p.skills.length >= 16 ||
+        actions.get(id)?.level >= grant.level
+      )
+        continue;
+      const level = K.int(grant.level, 1, K.gem(id).max);
+      actions.set(id, {
+        level,
+        button: btn(
+          "granted",
+          "+ " + e(name(K.gem(id))) + " · ур. " + level,
+          id + ":" + level + ":" + grant.kind,
+          "bp-link",
+          "Рассчитать умение · " + label,
+        ),
+      });
     }
-    area.innerHTML = actions.length
-      ? '<div class="bp-hint">Умения от предметов</div>' + actions.join("")
+    if (source) {
+      source.textContent = found
+        ? found.label +
+          " · ур. " +
+          found.level +
+          ". Уровень рассчитывается автоматически." +
+          (found.noSupports ? " Камни поддержки недоступны." : "")
+        : "Умение не действует. Верните источник, чтобы восстановить связку.";
+      const support = document.querySelector('#build [data-act="pickSupport"]');
+      if (support) support.disabled = !found || !!found.noSupports;
+    }
+    area.innerHTML = actions.size
+      ? '<div class="bp-hint">Умения от предметов и дерева</div>' +
+        [...actions.values()].map((a) => a.button).join("")
       : "";
   }
   window.BuildResults = {
