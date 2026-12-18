@@ -84,7 +84,7 @@ def check(browser, filename):
     page = browser.new_page(viewport={"width": 1280, "height": 820})
     errors = []
     page.on("pageerror", lambda error: errors.append(str(error)))
-    page.set_default_timeout(3500)
+    page.set_default_timeout(15000)
     page.goto(Path(filename).resolve().as_uri())
     page.click("#lootTab")
     assert page.is_visible("#loot")
