@@ -89,7 +89,9 @@ def run():
         assert len(writes) == 2
         page.once("dialog", lambda d: d.accept())
         page.get_by_text("Установить в аккаунт").click()
-        page.wait_for_function("document.querySelector('img[src*=qr]')?.naturalWidth>0")
+        page.wait_for_function(
+            "document.querySelector('.consoleSync img[alt^=Подписаться]')?.naturalWidth>0"
+        )
         assert writes[-1]["public"] and page.locator("a[href$=filter2]").count() == 1
         page.get_by_text("Выйти", exact=True).click()
         page.click("#close")
@@ -106,7 +108,7 @@ def run():
             "https://pathofexile2.com/ru/item-filter/public123",
         )
         page.wait_for_function(
-            "document.querySelector('img[src*=public123]')?.naturalWidth>0"
+            "document.querySelector('.consoleSync details img[alt^=Подписаться]')?.naturalWidth>0"
         )
         assert not server.sessions
         page.goto(Path("PoE2.html").resolve().as_uri() + "?tab=loot")

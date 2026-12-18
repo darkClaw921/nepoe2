@@ -61,7 +61,6 @@ const openConsoleSync = (() => {
     status.setAttribute("role", "status");
     const share = el(root, "section");
     const publicLink = el(root, "details");
-    publicLink.hidden = !local;
     el(publicLink, "summary", "QR-код для опубликованного фильтра");
     el(
       publicLink,
@@ -152,7 +151,10 @@ const openConsoleSync = (() => {
         image.hidden = true;
         el(shareBox, "p", "QR-код недоступен. Используйте ссылку выше.");
       };
-      image.src = "/poe/qr?id=" + encodeURIComponent(item.id);
+      const qr = qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      image.src = qr.createDataURL(6);
       link(shareBox, url, "Открыть «" + item.name + "» ↗");
       el(
         shareBox,
@@ -167,7 +169,7 @@ const openConsoleSync = (() => {
         message(
           local
             ? "Синхронизация GGG на сервере не настроена. Доступен ручной перенос."
-            : "Для синхронизации откройте локальную версию с настроенным входом GGG.",
+            : "Вход GGG не подключён. Перенесите фильтр вручную или создайте QR-код для подписки.",
         );
         manual.open = true;
         return;

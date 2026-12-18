@@ -22,11 +22,14 @@ for script in (
     "app.js",
     "import.js",
     "assets/loot-data.js",
+    "assets/qrcode.js",
     "console-sync.js",
     "loot.js",
     "trade.js",
 ):
     source = Path(script).read_text().replace("</script", r"<\/script")
+    if script == "assets/qrcode.js":
+        source = "/*" + Path("assets/qrcode.LICENSE.txt").read_text() + "*/\n" + source
     if script == "app.js":
         source = "window.inlineAssets=" + json.dumps(images) + ";\n" + source
     html = html.replace(

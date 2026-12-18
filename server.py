@@ -2,7 +2,6 @@
 
 from market import market
 import base64
-import io
 import hashlib
 import json
 import mimetypes
@@ -87,19 +86,6 @@ class Handler(BaseHTTPRequestHandler):
         if path.path in files:
             p = files[path.path]
             return self.send(p.read_bytes(), 200, mimetypes.guess_type(p.name)[0])
-        if path.path == "/poe/qr":
-            fid = parse_qs(path.query).get("id", [""])[0]
-            if not re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", fid):
-                return self.send({}, 400)
-            try:
-                import qrcode
-            except ImportError:
-                return self.send({}, 503)
-            png = io.BytesIO()
-            qrcode.make("https://pathofexile2.com/ru/item-filter/" + fid).save(
-                png, format="PNG"
-            )
-            return self.send(png.getvalue(), mime="image/png")
         if path.path == "/poe/status":
             return self.send({"enabled": bool(CLIENT and UA)})
         if path.path != "/callback" or not CLIENT:

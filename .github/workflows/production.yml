@@ -37,3 +37,19 @@ jobs:
     steps:
       - name: Publish verified master
         run: /usr/local/bin/nepoe2-release "$GITHUB_SHA"
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Verify TLS and deployed version
+        env:
+          ORIGIN: ${{ vars.NEPOE2_ORIGIN }}
+        run: |
+          opts=(--fail --silent --show-error --retry 3 --max-time 15)
+          if [[ -n "$ORIGIN" ]]; then opts+=(--resolve "nepoe2.ru:443:$ORIGIN"); fi
+          test "$(curl "${opts[@]}" https://nepoe2.ru/release.txt)" = "$GITHUB_SHA"
+          for path in / /assets/tree.js /assets/loot-data.js /loot.js /assets/qrcode.js; do
+            curl "${opts[@]}" -o /dev/null "https://nepoe2.ru$path"
+          done
