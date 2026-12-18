@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>PoE II · Планировщик билдов</title
+  ><link rel="stylesheet" href="style.css" />
+  <header>
+    <svg
+      class="logo"
+      viewBox="0 0 48 50"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+    >
+      <path
+        d="M24 2 40 27 24 48 8 27Z M24 11 33 27 24 39 15 27Z M1 13 16 23 24 2 32 23 47 13 35 33 24 48 13 33Z"
+      />
+      <path fill="currentColor" d="M24 18 28 27 24 34 20 27Z" /></svg
+    ><strong>PoE II</strong>
+    <nav>
+      <button aria-pressed="true" id="treeTab">
+        Дерево<span> навыков</span></button
+      ><button id="tradeTab" aria-pressed="false">Торговля</button>
+      <button id="lootTab" aria-pressed="false">Лут-фильтры</button>
+    </nav>
+    <div class="fill"></div>
+    <button id="import" data-i="import" title="Импорт персонажа">
+      <span>Импорт</span>
+    </button>
+    <button id="library" data-i="folder" title="Мои билды">
+      <span>Мои билды</span></button
+    ><button id="share" data-i="link" title="Поделиться">
+      <span>Поделиться</span></button
+    ><button class="gold" id="save" data-i="save" title="Сохранить">
+      <span>Сохранить</span>
+    </button>
+  </header>
+  <main>
+    <aside>
+      <div id="banner">
+        <label id="profileName">Класс персонажа</label>
+        <div class="choice">
+          <select id="hero" aria-label="Класс персонажа"></select>
+        </div>
+      </div>
+      <div class="pad">
+        <div class="ascWrap">
+          <div class="choice">
+            <select id="asc" aria-label="Восхождение"></select>
+          </div>
+          <button
+            id="goAsc"
+            data-i="target"
+            title="К дереву восхождения"
+          ></button>
+        </div>
+        <div class="row">
+          <b data-i="branch">Пассивные умения</b
+          ><span><em id="count">0</em> / <span id="limit">123</span></span>
+        </div>
+        <div class="bar"><div id="progress"></div></div>
+        <div class="row purple" id="ascRow">
+          <b data-i="star">Восхождение</b
+          ><span><em id="acount">0</em> / 8</span>
+        </div>
+        <div class="bar purple"><div id="aprogress"></div></div>
+        <div class="rule"></div>
+        <h3>Характеристики</h3>
+        <div id="attrs"></div>
+        <div class="rule"></div>
+        <div class="tabs">
+          <button class="on" id="effects">Бонусы</button
+          ><button id="picked">Выбрано</button>
+        </div>
+        <div id="summary"></div>
+      </div>
+      <div class="gggNotice">Неофициальный проект. Не связан с Grinding Gear Games и не одобрен компанией.</div>
+      <footer>
+        <button data-i="reset" id="reset">Сбросить дерево</button>
+      </footer>
+    </aside>
+    <section>
+      <canvas id="map"></canvas>
+      <div class="tools">
+        <button id="panel" data-i="menu" title="Персонаж"></button>
+        <div class="search" data-i="search">
+          <input
+            id="query"
+            placeholder="Поиск по дереву"
+            autocomplete="off"
+            aria-label="Поиск по дереву"
+          /><kbd>/</kbd>
+          <div id="results" hidden></div>
+        </div>
+        <button id="undo" data-i="undo" title="Отменить (Ctrl+Z)"></button
+        ><button id="redo" data-i="redo" title="Повторить"></button>
+      </div>
+      <button id="help" data-i="help" title="Как пользоваться"></button>
+      <div id="zoom">
+        <button id="plus" title="Приблизить">+</button><output></output
+        ><button id="minus" title="Отдалить">−</button
+        ><button id="home" data-i="target" title="К началу класса"></button
+        ><button id="fit" data-i="fit" title="Всё дерево"></button>
+      </div>
+      <div id="hint">
+        <span data-i="mouse">Выбрать умение</span
+        ><span data-i="hand">Переместить</span
+        ><span data-i="wheel">Масштаб</span>
+      </div>
+      <div id="tip" hidden></div>
+    </section>
+  </main>
+  <div id="market" hidden>
+    <form id="filters">
+      <div class="mrow">
+        <h3>Фильтры</h3>
+        <button type="reset" class="link">Сбросить</button>
+      </div>
+      <label
+        >Лига<select name="league">
+          <option>Conquerors of Wraeclast</option>
+          <option>HC Conquerors of Wraeclast</option>
+          <option>Standard</option>
+          <option>Hardcore</option>
+        </select></label
+      >
+      <label
+        >Тип предмета<select name="category">
+          <option value="">Все предметы</option>
+        </select></label
+      >
+      <label
+        >Редкость<select name="rarity">
+          <option value="">Любая</option>
+          <option value="unique">Уникальный</option>
+          <option value="rare">Редкий</option>
+          <option value="magic">Магический</option>
+          <option value="normal">Обычный</option>
+        </select></label
+      >
+      <label
+        >Цена<select name="currency">
+          <option value="">Любая валюта</option>
+          <option value="exalted">Сфера возвышения</option>
+          <option value="divine">Божественная сфера</option>
+          <option value="chaos">Сфера хаоса</option>
+          <option value="regal">Сфера царей</option>
+          <option value="alch">Сфера алхимии</option>
+          <option value="vaal">Сфера ваал</option>
+          <option value="mirror">Зеркало Каландры</option>
+        </select></label
+      >
+      <div class="mrow">
+        <input
+          type="number"
+          name="min"
+          min="0"
+          step="any"
+          placeholder="От"
+          aria-label="Минимальная цена"
+        /><input
+          type="number"
+          name="max"
+          min="0"
+          step="any"
+          placeholder="До"
+          aria-label="Максимальная цена"
+        />
+      </div>
+      <label>Уровень предмета</label>
+      <div class="mrow">
+        <input
+          type="number"
+          name="low"
+          min="1"
+          max="100"
+          placeholder="От"
+          aria-label="Минимальный уровень"
+        /><input
+          type="number"
+          name="high"
+          min="1"
+          max="100"
+          placeholder="До"
+          aria-label="Максимальный уровень"
+        />
+      </div>
+      <div class="mrow">
+        <label>Свойства в ленте</label
+        ><button type="button" id="addMod" class="link">+ Добавить</button>
+      </div>
+      <div id="mods"></div>
+      <p class="fine">
+        Введите часть строки свойства на языке сайта торговли и минимальное
+        значение.
+      </p>
+      <div id="invalid" role="alert"></div>
+      <button type="submit" class="gold">Начать отслеживание</button>
+      <button type="button" id="saveWatch">Сохранить фильтр</button>
+    </form>
+    <div id="board">
+      <div class="mrow title">
+        <h2>Торговля</h2>
+        <button id="guide">Как работает</button>
+      </div>
+      <div class="mrow" id="connection">
+        <span id="signal"></span
+        ><span id="status" role="status">Поиск не запущен</span
+        ><button id="pauseMarket" class="link">Пауза</button>
+      </div>
+      <div id="sources"></div>
+      <div class="mrow barTrade">
+        <input
+          type="search"
+          name="term"
+          form="filters"
+          placeholder="Название, база или текст предмета"
+          aria-label="Поиск в ленте"
+        /><select id="order" aria-label="Сортировка">
+          <option value="time">Сначала новые</option>
+          <option value="cheap">Цена по возрастанию</option>
+          <option value="rich">Цена по убыванию</option>
+          <option value="level">Уровень предмета</option>
+        </select>
+      </div>
+      <div id="watches"></div>
+      <div class="mrow">
+        <span id="total"></span
+        ><button id="clearMarket" class="link">Очистить ленту</button>
+      </div>
+      <div id="listings"></div>
+      <div id="setup">
+        <h3>Поиск новых объявлений</h3>
+        <p>
+          Выберите лигу и задайте условия. Нажмите «Начать отслеживание», чтобы
+          увидеть здесь подходящие лоты.
+        </p>
+        <p class="fine">
+          Планировщик откроет официальный поиск в отдельном окне Chrome. При
+          необходимости подтвердите вход там. Окно можно свернуть.
+        </p>
+        <button id="showSteps">Как работает поиск</button>
+      </div>
+      <p class="fine">
+        В ленте видны объявления из открытых поисков. Цена указана продавцом.
+        Наличие и условия покупки проверяйте на сайте торговли.
+      </p>
+    </div>
+  </div>
+  <div id="loot" hidden>
+    <div class="lootWrap" id="lootCatalog" hidden>
+      <div class="lootLine">
+        <button id="lootReturn">← К фильтру</button>
+        <h2 id="lootCatalogTitle"></h2>
+      </div>
+      <p>
+        Примеры баз из каталога PoE2DB и ваших правил. Выберите условия, чтобы
+        проверить видимость. Редкость моделируется, доступность конкретного
+        предмета в игре не проверяется.
+      </p>
+      <div class="lootLine catalogTools">
+        <input
+          id="lootFind"
+          type="search"
+          aria-label="Поиск по добыче"
+          placeholder="Название на русском или английском"
+        />
+        <select id="lootCategory" aria-label="Тип предмета"></select>
+        <select id="lootGrade" aria-label="Редкость"></select>
+        <label
+          >Уровень<input
+            id="lootItemLevel"
+            min="1"
+            max="100"
+            type="number"
+            value="80"
+        /></label>
+        <label
+          ><input type="checkbox" id="lootImproved" /> С гнёздами или
+          качеством</label
+        >
+      </div>
+      <div class="lootLine catalogSwitch">
+        <button id="lootVisible"></button><button id="lootHidden"></button
+        ><button id="lootClear">Сбросить поиск</button>
+      </div>
+      <p id="lootExplain"></p>
+      <div id="lootResults"></div>
+      <button id="lootMore">Показать ещё</button>
+    </div>
+    <div class="lootWrap" id="lootEditor">
+      <div class="lootLine">
+        <h2>Выберите класс</h2>
+        <span id="lootClassName"></span>
+      </div>
+      <div id="lootHeroes" aria-label="Класс персонажа"></div>
+      <h2>Сколько добычи оставить?</h2>
+      <div id="lootTemplates" aria-label="Строгость фильтра"></div>
+      <div class="lootBar">
+        <label>Ваши фильтры<select id="lootSaved"></select></label>
+        <span id="lootCount" aria-live="polite"></span>
+        <button id="lootCheck">Вся добыча →</button>
+        <button id="lootConsole">PS5 и Xbox</button>
+        <button id="lootExport" class="gold">Скачать .filter</button>
+      </div>
+      <div class="lootLine lootManage">
+        <h2>Настройка фильтра</h2>
+        <button id="lootNew">+ Новый фильтр</button>
+        <button id="lootCopy">Создать копию</button>
+        <button id="lootInspect">Вся добыча</button
+        ><button id="lootBack">↑ К наборам</button>
+      </div>
+      <details id="lootBatch">
+        <summary>
+          Оформление групп и предметов <span id="lootBatchCount"></span>
+        </summary>
+        <div class="batchBody">
+          <div>
+            <label>Группа предметов<select id="lootBatchKind"></select></label>
+            <label>Предмет<select id="lootBatchItem"></select></label>
+            <div id="lootBatchPreview"></div>
+            <p id="lootBatchHelp"></p>
+          </div>
+          <div>
+            <div id="lootBatchPalettes"></div>
+            <div id="lootBatchFields"></div>
+            <div class="lootLine">
+              <button id="lootBatchApply" class="gold">
+                Применить к группе
+              </button>
+              <button id="lootBatchReset">Сбросить группу</button>
+            </div>
+          </div>
+        </div>
+      </details>
+      <div class="lootWorkspace">
+        <div class="lootOrder">
+          <div class="lootLine">
+            <h2>Что показывать</h2>
+            <button id="lootAdd">+ Добавить предмет</button>
+          </div>
+          <div class="lootLine lootSearch">
+            <input
+              type="search"
+              id="lootSearch"
+              placeholder="Поиск по правилам"
+              aria-label="Поиск правил"
+            />
+            <select id="lootGroup" aria-label="Категория">
+              <option>Все категории</option>
+              <option>Валюта</option>
+              <option>Снаряжение</option>
+              <option>Общие правила</option>
+              <option>Скрытые</option>
+            </select>
+          </div>
+          <div id="lootRules"></div>
+          <p>
+            Первое подходящее правило определяет вид предмета. Всё остальное
+            видно как обычно.
+          </p>
+          <details>
+            <summary>Управление фильтром</summary>
+            <label
+              >Название файла<input
+                id="lootName"
+                maxlength="65"
+                placeholder="Название фильтра"
+            /></label>
+            <button id="lootReset"></button>
+          </details>
+          <details>
+            <summary>Как установить в игре</summary>
+            <p>
+              Скачайте .filter и откройте папку фильтров в настройках игры.
+              Поместите файл в эту папку и выберите его в списке фильтров
+              предметов.
+            </p>
+          </details>
+          <details>
+            <summary>Код фильтра</summary>
+            <pre id="lootCode"></pre>
+          </details>
+        </div>
+        <div class="lootEdit">
+          <div id="lootScene">
+            <div class="lootLine">
+              <button id="lootSingle" aria-pressed="true">Предмет</button
+              ><button id="lootSim" aria-pressed="false">Пример добычи</button>
+            </div>
+            <div id="lootDrops"></div>
+            <div id="lootHint"></div>
+          </div>
+          <div class="lootForm">
+            <div class="lootLine">
+              <h3 id="lootHeading"></h3>
+              <select id="lootAction" aria-label="Видимость">
+                <option value="Show">Показывать</option>
+                <option value="Hide">Скрывать</option>
+              </select>
+            </div>
+            <div id="lootStyle">
+              <div id="lootPalettes"></div>
+              <div class="lootLine">
+                <label>Текст<input type="color" id="lootText" /></label>
+                <label>Фон<input type="color" id="lootBg" /></label>
+                <label>Рамка<input type="color" id="lootBorder" /></label>
+              </div>
+              <div class="lootFields">
+                <label
+                  >Размер <output id="lootSizeValue"></output
+                  ><input id="lootSize" type="range" min="18" max="45"
+                /></label>
+                <label>Луч света<select id="lootBeam"></select></label>
+              </div>
+            </div>
+            <details id="lootConditions">
+              <summary>Условия и приоритет</summary>
+              <div class="lootFields">
+                <label>Тип предмета<select id="lootKind"></select></label>
+                <label>Редкость<select id="lootRarity"></select></label>
+                <label
+                  >Уровень предмета от<input
+                    id="lootLevel"
+                    type="number"
+                    min="1"
+                    max="100"
+                /></label>
+              </div>
+              <label id="lootBaseRow"
+                >Точная база на английском (необязательно)<input
+                  id="lootBase"
+                  maxlength="90"
+                  placeholder="Например, Gold Ring"
+              /></label>
+              <label id="lootPlainRow"
+                ><input type="checkbox" id="lootPlain" /> Только без гнёзд и
+                качества</label
+              >
+              <div class="lootLine">
+                <button id="lootUp">↑ Выше</button
+                ><button id="lootDown">↓ Ниже</button>
+                <button id="lootRemove">Удалить</button>
+              </div>
+            </details>
+            <p>Примерный вид в игре. Изменения сохраняются в браузере.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <dialog>
+    <button id="close" title="Закрыть">×</button>
+    <h2></h2>
+    <div id="body"></div>
+  </dialog>
+  <div id="toast" hidden></div>
+  <script src="assets/tree.js"></script>
+  <script src="app.js"></script>
+  <script src="import.js"></script>
+  <script src="assets/loot-data.js"></script>
+  <script src="console-sync.js"></script>
+  <script src="loot.js"></script>
+  <script src="trade.js"></script>
+</html>

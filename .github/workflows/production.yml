@@ -1,0 +1,39 @@
+name: Production
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nepoe2-production
+  cancel-in-progress: false
+jobs:
+  check:
+    if: github.repository == 'darkClaw921/nepoe2' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Check sources and build standalone page
+        run: |
+          for file in *.js assets/*.js; do node --check "$file"; done
+          python3 -m compileall -q *.py
+          python3 pack.py
+          test -s PoE2.html
+          bash -n deploy/release.sh
+      - name: Test online and offline filter editors
+        run: |
+          python3 -m pip install playwright
+          python3 test_loot.py
+  deploy:
+    needs: check
+    if: github.repository == 'darkClaw921/nepoe2' && github.ref == 'refs/heads/master'
+    runs-on: [self-hosted, linux, x64, nepoe2-prod]
+    timeout-minutes: 4
+    permissions: {}
+    steps:
+      - name: Publish verified master
+        run: /usr/local/bin/nepoe2-release "$GITHUB_SHA"

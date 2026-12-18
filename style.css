@@ -1,0 +1,1801 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --gold: #ebc487;
+  --ink: #0e1119;
+  --line: #30333e;
+  --muted: #a2a6b4;
+}
+body {
+  margin: 0;
+  background: var(--ink);
+  color: #edeae3;
+  font:
+    14px Arial,
+    sans-serif;
+  overflow: hidden;
+}
+header,
+button,
+.row,
+.tools,
+[data-i],
+#hint,
+footer,
+.tabs,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+header {
+  height: 72px;
+  padding: 0 25px;
+  border-bottom: 1px solid #4c4235;
+  background: #101219;
+  position: relative;
+  z-index: 4;
+}
+.logo {
+  height: 43px;
+  color: var(--gold);
+}
+strong,
+.heading,
+h2,
+h3,
+#hero {
+  font:
+    normal 21px Georgia,
+    serif;
+}
+strong {
+  font-size: 29px;
+  color: var(--gold);
+  white-space: nowrap;
+}
+.heading {
+  border-left: 1px solid #514736;
+  padding-left: 22px;
+  margin-left: 14px;
+}
+small {
+  color: #d0b381;
+  border: 1px solid #594a34;
+  border-radius: 4px;
+  padding: 3px 6px;
+}
+.fill {
+  flex: 1;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  outline-offset: 2px;
+}
+button,
+.search,
+select,
+dialog input,
+#zoom {
+  background: #171b25;
+  border: 1px solid #363945;
+  border-radius: 7px;
+}
+button {
+  justify-content: center;
+  padding: 0 15px;
+  height: 39px;
+}
+button:hover:enabled,
+select:hover {
+  background-color: #242735;
+  border-color: #a28b62;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+svg {
+  height: 18px;
+  flex-shrink: 0;
+}
+.gold {
+  background: linear-gradient(#f2d39a, #d6a85f);
+  color: #211a11;
+  border-color: #f7d290;
+  font-weight: bold;
+}
+.gold:hover {
+  filter: brightness(1.1);
+}
+main {
+  height: calc(100dvh - 72px);
+  display: flex;
+}
+aside {
+  width: 307px;
+  flex-shrink: 0;
+  border-right: 1px solid #494033;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--ink);
+  box-shadow: 5px 0 30px #0004;
+}
+#banner {
+  min-height: 134px;
+  position: relative;
+  background-size:
+    cover,
+    245px auto;
+  background-repeat: no-repeat;
+  background-position:
+    center,
+    right -35px top -14px;
+  padding: 46px 20px 0;
+}
+label {
+  color: #c4c5ce;
+  font-size: 13px;
+}
+.choice {
+  position: relative;
+}
+.choice:after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  top: 40%;
+  width: 7px;
+  height: 7px;
+  border: solid #d6b77f;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+select {
+  appearance: none;
+  width: 100%;
+  padding: 0 13px;
+  height: 43px;
+  background: #151822;
+}
+#hero {
+  background: none;
+  color: #ffe0aa;
+  font-size: 28px;
+  border: none;
+  padding: 0;
+  width: 100%;
+  text-shadow: 0 1px 7px #000;
+}
+#banner .choice {
+  width: 185px;
+}
+option {
+  background: #171b25;
+  color: #eee;
+  font: 16px Arial;
+}
+.pad {
+  padding: 0 21px;
+  flex: 1;
+}
+.row {
+  justify-content: space-between;
+  margin: 24px 0 11px;
+  color: var(--muted);
+}
+b {
+  color: #e3e2df;
+  font-weight: 400;
+}
+.row svg,
+em {
+  color: var(--gold);
+  font-style: normal;
+  font-size: 17px;
+}
+.purple svg,
+.purple em {
+  color: #bfa0f2;
+}
+.bar {
+  height: 6px;
+  border-radius: 3px;
+  background: #35333a;
+  overflow: hidden;
+}
+.bar div {
+  height: 100%;
+  background: var(--gold);
+}
+.purple.bar {
+  background: repeating-linear-gradient(
+    90deg,
+    #342f43 0 calc(12.5% - 3px),
+    transparent 0 12.5%
+  );
+}
+.purple.bar div {
+  background: #af8ee6;
+}
+.rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #494133, transparent);
+  margin: 27px 0;
+  position: relative;
+}
+.rule:after {
+  content: "";
+  position: absolute;
+  left: 49%;
+  top: -3px;
+  border: 1px solid #967d52;
+  background: var(--ink);
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+}
+h3 {
+  font-size: 19px;
+  margin: 0 0 16px;
+}
+#attrs div {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin: 12px 2px;
+  color: #bec0cd;
+}
+#attrs b {
+  margin-left: auto;
+  font-size: 16px;
+}
+i {
+  display: inline-block;
+  width: 14px;
+  height: 16px;
+  background:
+    conic-gradient(
+      from 40deg,
+      var(--c),
+      #fff9,
+      var(--c),
+      #0007,
+      var(--c),
+      #fff8,
+      var(--c)
+    ),
+    var(--c);
+  clip-path: polygon(50% 0, 100% 32%, 83% 80%, 50% 100%, 17% 80%, 0 32%);
+}
+.tabs {
+  gap: 0;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  flex: 1;
+  border: none;
+  background: none;
+  border-radius: 0;
+  color: var(--muted);
+}
+.tabs .on {
+  border-bottom: 2px solid var(--gold);
+  color: var(--gold);
+}
+#summary {
+  line-height: 1.5;
+  color: #c9cbd7;
+  font-size: 13px;
+  margin-top: 14px;
+}
+#summary p {
+  color: var(--muted);
+  text-align: center;
+  padding: 10px 14px;
+}
+#summary button,
+#results button,
+.entry {
+  height: auto;
+  padding: 9px 6px;
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  background: none;
+  border: none;
+  border-bottom: 1px solid #ffffff12;
+}
+footer {
+  padding: 18px 21px;
+  position: sticky;
+  bottom: 0;
+  background: var(--ink);
+}
+footer button {
+  width: 100%;
+  color: #d1d2da;
+}
+section {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  background: #080b13;
+  overflow: hidden;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.tools,
+#help,
+#zoom,
+#hint {
+  position: absolute;
+  box-shadow: 0 4px 16px #0006;
+}
+.tools {
+  left: 22px;
+  top: 20px;
+}
+#help {
+  right: 22px;
+  top: 20px;
+}
+.tools button,
+#help,
+#zoom button {
+  width: 41px;
+  padding: 0;
+  height: 41px;
+}
+.search {
+  padding: 0 12px;
+  height: 41px;
+  width: min(325px, 38vw);
+  color: #a9afbf;
+  position: relative;
+}
+input {
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: text;
+  min-width: 0;
+}
+.search input {
+  outline: 0;
+  color: white;
+}
+.search:focus-within {
+  border-color: var(--gold);
+}
+::placeholder {
+  color: #a7aaba;
+}
+kbd {
+  padding: 1px 6px;
+  border: 1px solid #474954;
+  border-radius: 4px;
+}
+#results {
+  position: absolute;
+  top: 48px;
+  left: 0;
+  background: #131722;
+  border: 1px solid #49434a;
+  width: max(100%, 245px);
+  max-height: 50vh;
+  overflow: auto;
+  padding: 9px;
+  color: #dedee5;
+  border-radius: 7px;
+}
+#zoom {
+  bottom: 24px;
+  right: 22px;
+  display: grid;
+  text-align: center;
+  justify-items: center;
+  color: #d8dae4;
+}
+#zoom button {
+  font-size: 23px;
+  border: 0;
+  background: none;
+}
+#zoom button:hover {
+  color: var(--gold);
+}
+#zoom output {
+  font-size: 12px;
+  color: #b7bacc;
+}
+#home,
+#fit {
+  border-top: 1px solid var(--line) !important;
+  border-radius: 0;
+}
+#hint {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  gap: 20px;
+  background: #10131beb;
+  padding: 11px 17px;
+  border: 1px solid #30323c;
+  border-radius: 24px;
+  font-size: 12px;
+  color: #b3b6c3;
+  pointer-events: none;
+}
+#hint svg {
+  color: #cfb487;
+  height: 16px;
+}
+#tip,
+dialog,
+#toast {
+  position: fixed;
+  color: #dcdfed;
+  background: #11141efc;
+  border: 1px solid #92774c;
+  box-shadow: 0 10px 40px #000b;
+  border-radius: 8px;
+  padding: 18px;
+  line-height: 1.55;
+}
+#tip {
+  pointer-events: none;
+  width: min(300px, 85vw);
+  z-index: 6;
+}
+#tip b,
+h2 {
+  color: var(--gold);
+  font: 20px Georgia;
+  margin: 0 0 10px;
+  display: block;
+}
+#tip p {
+  margin: 10px 0 0;
+  color: #bca9e7;
+}
+dialog {
+  width: 420px;
+  padding: 25px;
+}
+dialog::backdrop {
+  background: #03050bc9;
+}
+dialog input {
+  padding: 10px;
+  margin: 12px 0;
+}
+#close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+  border: 0;
+  background: none;
+  font-size: 24px;
+}
+.actions {
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+#toast {
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+}
+#panel {
+  display: none;
+}
+@media (max-width: 980px) {
+  .heading,
+  #hint,
+  header button span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    height: 60px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  strong {
+    font-size: 22px;
+  }
+  .logo {
+    height: 34px;
+  }
+  header button {
+    padding: 0 10px;
+  }
+  main {
+    height: calc(100dvh - 60px);
+  }
+  aside {
+    position: absolute;
+    top: 60px;
+    bottom: 0;
+    width: min(307px, 85vw);
+    display: none;
+  }
+  aside.open,
+  #panel {
+    display: flex;
+  }
+  .tools {
+    left: 10px;
+    top: 10px;
+    gap: 4px;
+  }
+  #help {
+    right: 8px;
+    top: 10px;
+  }
+  .search {
+    width: calc(100vw - 205px);
+    padding: 0 6px;
+    gap: 3px;
+  }
+  kbd {
+    display: none;
+  }
+  #zoom {
+    right: 10px;
+    bottom: 10px;
+  }
+}
+.ascWrap {
+  display: flex;
+  gap: 6px;
+}
+.ascWrap .choice {
+  flex: 1;
+  min-width: 0;
+}
+#goAsc {
+  height: 43px;
+  width: 43px;
+}
+#asc {
+  padding-right: 30px;
+  text-overflow: ellipsis;
+}
+#profileName {
+  display: block;
+  max-width: 170px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+dialog:has(textarea),
+dialog:has(#body select) {
+  width: 490px;
+}
+#body textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 90px;
+  padding: 12px;
+  font: inherit;
+  background: #090c12;
+  color: inherit;
+  border: 1px solid #49434a;
+  border-radius: 6px;
+}
+#body:has(textarea) b,
+#body label:not([hidden]),
+#body select,
+#body details {
+  display: block;
+  margin-top: 12px;
+  margin-bottom: 5px;
+}
+#body select {
+  font-size: 14px;
+  color: #ebe6dd;
+  appearance: auto;
+}
+#body div:not(.actions):not(.importError) {
+  font-size: 13px;
+  color: #b7b9c6;
+}
+#body summary {
+  cursor: pointer;
+  color: var(--gold);
+}
+#import {
+  color: var(--gold);
+}
+.importError {
+  color: #ffac93;
+}
+#body:has(textarea) input {
+  margin: 5px 0;
+}
+#body:has(textarea) input::file-selector-button {
+  background: #292f40;
+  color: #eee;
+  border: 0;
+  padding: 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+@media (max-width: 1110px) {
+  header .heading {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  header small {
+    display: none;
+  }
+  header button {
+    padding: 0 7px;
+  }
+}
+[hidden] {
+  display: none !important;
+}
+header nav {
+  display: flex;
+  align-self: stretch;
+  gap: 18px;
+  margin-left: 25px;
+}
+header nav button {
+  height: 100%;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  color: #b4b5bd;
+  padding: 0 6px;
+  font: 18px Georgia;
+  display: block;
+}
+header nav button[aria-pressed="true"] {
+  color: var(--gold);
+  box-shadow: inset 0 -2px var(--gold);
+}
+#market {
+  height: calc(100dvh - 72px);
+  display: grid;
+  grid-template-columns: 307px minmax(0, 1fr);
+  background: #090b12;
+}
+#filters,
+#board {
+  overflow: auto;
+  padding: 22px;
+}
+#filters {
+  background: #10131b;
+  border-right: 1px solid #423929;
+}
+#board {
+  padding: 28px clamp(20px, 4vw, 68px);
+}
+#market h3,
+#market h2 {
+  margin: 0;
+}
+#market h2 {
+  font-size: 30px;
+}
+.mrow,
+#watches {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: space-between;
+}
+#filters label {
+  display: block;
+  margin: 14px 0 6px;
+}
+#market select,
+#market input {
+  background: #191d28;
+  border: 1px solid #383b47;
+  height: 40px;
+  padding: 0 11px;
+  color: #e7e4da;
+  border-radius: 6px;
+  min-width: 0;
+}
+#market select {
+  appearance: auto;
+}
+#filters select {
+  margin-top: 6px;
+}
+#market input:focus,
+#market select:focus {
+  outline: 1px solid #bc9960;
+}
+#filters > button {
+  width: 100%;
+  margin-top: 12px;
+}
+#market .link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--gold);
+  font-size: 13px;
+  height: 30px;
+  white-space: nowrap;
+}
+#market .link:hover {
+  text-decoration: underline;
+}
+#mods .mrow {
+  margin: 7px 0;
+}
+#mods input[type="number"] {
+  width: 73px;
+  flex-shrink: 0;
+}
+#mods button {
+  min-width: 16px;
+}
+.fine,
+#guideText,
+#total,
+#status {
+  color: #a8adbc;
+  font-size: 13px;
+  line-height: 1.55;
+}
+#invalid {
+  color: #ffa89c;
+}
+#connection {
+  justify-content: flex-start;
+  margin: 14px 0 20px;
+  border-bottom: 1px solid #323443;
+  padding-bottom: 12px;
+}
+#signal {
+  background: #9f8e76;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+#signal.live {
+  background: #67d5a5;
+  box-shadow: 0 0 10px #67d5a570;
+}
+#pauseMarket {
+  margin-left: auto;
+}
+.barTrade select {
+  max-width: 206px;
+}
+#setup {
+  margin: 24px 0;
+  background: #121620;
+  border: 1px solid #363744;
+  border-radius: 10px;
+  padding: clamp(18px, 3vw, 36px);
+  line-height: 1.65;
+}
+#setup ol,
+#guideText ol {
+  padding-left: 20px;
+}
+#setup li,
+#guideText li {
+  margin: 10px 0;
+}
+#setup b {
+  color: #edcd93;
+}
+#setup a,
+#guideText a,
+#market a {
+  color: var(--gold);
+}
+#watches {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+#watches div {
+  display: flex;
+  border: 1px solid #43404a;
+  border-radius: 6px;
+  background: #171b26;
+  max-width: 100%;
+}
+#watches button {
+  background: none;
+  border: 0;
+  height: 32px;
+  padding: 0 9px;
+  overflow: hidden;
+}
+#watches button:hover {
+  color: var(--gold);
+}
+.lot {
+  border-top: 1px solid #31333f;
+  padding: 15px 0;
+}
+.lot .mrow {
+  flex-wrap: wrap;
+}
+.lot h4 {
+  font: 18px Georgia;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.lot .rare {
+  color: #ffe886;
+}
+.lot .unique {
+  color: #f1985b;
+}
+.lot .magic {
+  color: #a9aaff;
+}
+.lot p {
+  margin: 6px 0;
+}
+.lot pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 14px/1.65 Arial;
+  color: #b6bcf7;
+}
+.lot summary {
+  cursor: pointer;
+  color: #d0c7b9;
+}
+.lot .value {
+  color: var(--gold);
+  font-weight: bold;
+}
+#guideText {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  header nav {
+    margin-left: 8px;
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    height: 96px;
+    position: relative;
+    padding-bottom: 36px;
+  }
+  header nav {
+    position: absolute;
+    bottom: 0;
+    height: 40px;
+    left: 0;
+    right: 0;
+    justify-content: center;
+    gap: 26px;
+  }
+  header nav button {
+    font-size: 17px;
+  }
+  main,
+  #market {
+    height: calc(100dvh - 96px);
+  }
+  aside {
+    top: 96px;
+  }
+  #market {
+    display: block;
+    overflow: auto;
+  }
+  #market #filters,
+  #market #board {
+    padding: 16px;
+    overflow: visible;
+  }
+  #filters {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .barTrade {
+    flex-wrap: wrap;
+  }
+  .barTrade select {
+    max-width: none;
+  }
+}
+.watchRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 16px;
+  background: #141923;
+  border: 1px solid #413e3a;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+.watchRow > div {
+  flex: 1;
+  min-width: 165px;
+  overflow-wrap: anywhere;
+}
+.watchRow b {
+  color: #ead8bd;
+}
+#sources {
+  margin-bottom: 18px;
+}
+
+/* Loot filter workshop */
+@media (max-width: 1190px) {
+  header button span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  header nav {
+    gap: 8px;
+    margin: 0;
+  }
+  header nav button {
+    font-size: clamp(14px, 4vw, 17px);
+  }
+}
+body:has(#loot:not([hidden])) header > button {
+  display: none;
+}
+#loot {
+  height: calc(100dvh - 72px);
+  overflow: auto;
+  background: #0b0e15;
+  line-height: 1.4;
+}
+.lootWrap {
+  max-width: 1410px;
+  margin: auto;
+  padding: 20px 3% 60px;
+}
+.lootBar,
+.lootLine,
+#lootPalettes,
+.lootRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lootBar {
+  align-items: end;
+}
+.lootBar label,
+.lootLine label {
+  flex: 1;
+  min-width: 0;
+}
+#loot button {
+  padding: 0 12px;
+}
+#loot input:not([type="checkbox"]),
+#loot select {
+  display: block;
+  appearance: auto;
+  background: #191e29;
+  border: 1px solid #373e4e;
+  border-radius: 6px;
+  color: white;
+  padding: 5px 9px;
+  height: 39px;
+  margin-top: 4px;
+}
+#lootTemplates,
+.lootWorkspace,
+.lootFields {
+  display: grid;
+  gap: 14px;
+}
+#lootClassName,
+#lootCount {
+  color: var(--gold);
+}
+#lootHeroes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 21px;
+}
+#lootHeroes button {
+  justify-content: flex-start;
+  align-items: end;
+  height: clamp(78px, 11vh, 120px);
+  padding: 11px 14px;
+  text-shadow: 0 1px 4px black;
+  font: 19px Georgia;
+  background:
+    linear-gradient(transparent 20%, #080a11 100%),
+    var(--portrait) center 40% / cover;
+}
+#lootHeroes button:hover,
+#lootTemplates button:hover {
+  filter: brightness(1.2);
+}
+#lootHeroes button[aria-pressed="true"],
+#lootTemplates button[aria-pressed="true"] {
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+  color: #ffe4b7;
+}
+#lootHeroes button[aria-pressed="true"]:before,
+#lootTemplates button[aria-pressed="true"] .lootCaption span:before {
+  content: "✓ ";
+  color: var(--gold);
+}
+#lootTemplates {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 12px 0 18px;
+}
+#lootTemplates button {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  flex-direction: column;
+  gap: 0;
+  height: auto;
+  text-align: left;
+  padding: 1px;
+  overflow: hidden;
+  background: #171922;
+}
+#lootTemplates button[aria-pressed="true"] {
+  background: linear-gradient(110deg, #392c20, #231f1a);
+}
+.lootExample {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 188px;
+  background:
+    linear-gradient(#0d101738, #06090ec9),
+    var(--backdrop) center 9% / 300% auto no-repeat;
+}
+.lootExample span {
+  font: 15px/1.1 Georgia;
+  color: white;
+  background: #11131b;
+  border: 1px solid #82869a;
+  padding: 2px 7px;
+  max-width: 98%;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  box-shadow: 0 3px 9px #0008;
+}
+.lootCaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 22px Georgia;
+  padding: 12px 16px 6px;
+}
+.lootCaption span {
+  font: 15px Arial;
+  color: var(--gold);
+}
+.lootDescription {
+  font: 14px/1.35 Arial;
+  color: #bbc1cf;
+  padding: 0 16px 14px;
+}
+.lootManage {
+  margin: 24px 0 12px;
+  flex-wrap: wrap;
+  border-top: 1px solid #353744;
+  padding-top: 20px;
+}
+.lootBar {
+  gap: 16px;
+}
+#lootCount {
+  line-height: 39px;
+}
+#loot p,
+.lootRow span,
+#lootHint {
+  font: 13px/1.45 Arial;
+  color: #acb3c2;
+}
+#loot p {
+  margin: 10px 0 14px;
+}
+.lootWorkspace {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+.lootOrder,
+.lootEdit {
+  min-width: 0;
+  border: 1px solid #343641;
+  background: #11151e;
+}
+.lootOrder,
+.lootForm {
+  padding: 18px;
+}
+.lootEdit {
+  position: sticky;
+  top: 8px;
+}
+#loot h2,
+#loot h3 {
+  font: 22px Georgia;
+  color: var(--gold);
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#loot .lootSearch {
+  margin: 10px 0;
+}
+#loot .lootSearch select,
+#loot #lootAction {
+  width: auto;
+  max-width: 46%;
+}
+.lootRow {
+  border-bottom: 1px solid #2b313d;
+  padding-right: 10px;
+}
+.lootRow.active {
+  background: linear-gradient(90deg, #302a20, #191b20);
+  box-shadow: inset 3px 0 var(--gold);
+}
+#loot .lootRow button:first-child {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  justify-items: start;
+  gap: 3px 8px;
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: none;
+  height: auto;
+  padding: 9px 10px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#loot .lootRow:hover {
+  background-color: #212735;
+}
+.lootRow span:first-child {
+  grid-row: 1/3;
+  align-self: center;
+}
+.lootRow b {
+  font: 16px Georgia;
+  border: 1px solid transparent;
+  padding: 1px 6px;
+  max-width: 100%;
+}
+.lootRow span:last-child {
+  font-size: 12px;
+}
+#loot .lootToggle {
+  height: 30px;
+  font-size: 13px;
+  color: #b0b5c5;
+  min-width: 84px;
+}
+#loot .lootToggle[aria-pressed="true"] {
+  color: #94e7c7;
+  border-color: #39685b;
+  background: #122923;
+}
+#loot .lootToggle[aria-pressed="true"]:before {
+  content: "✓";
+}
+#lootScene {
+  background-size: cover;
+  background-position: center 28%;
+  background-color: #10141b;
+  min-height: 215px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding: 12px;
+  border-bottom: 1px solid #594c39;
+}
+#lootScene .lootLine {
+  gap: 0;
+  z-index: 1;
+  justify-content: center;
+}
+#lootScene .lootLine button {
+  border-radius: 0;
+  font-size: 13px;
+  height: 30px;
+  background: #10151ee8;
+}
+#lootScene button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #a68a59;
+}
+#lootHint {
+  text-align: center;
+  background: #080b11b0;
+  padding: 3px;
+  color: #ddd;
+}
+#lootDrops {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-content: center;
+  flex-wrap: wrap;
+  padding: 15px 0;
+  gap: 6px;
+  overflow: hidden;
+  min-width: 0;
+}
+#lootDrops button {
+  font: 17px Georgia;
+  background: #101012;
+  color: white;
+  opacity: 1;
+  border: 2px solid #555;
+  border-radius: 0;
+  position: relative;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  height: auto;
+  padding: 2px 8px;
+}
+#lootDrops button:enabled:hover,
+#lootPalettes button:hover {
+  outline: 1px solid #fff;
+}
+#lootDrops button:before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  width: 4px;
+  height: 78px;
+  background: linear-gradient(transparent, var(--beam));
+  box-shadow: 0 0 12px 3px var(--beam);
+}
+#lootPalettes {
+  margin: 16px 0;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#lootPalettes button {
+  font: 15px Georgia;
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 2px;
+}
+#loot input[type="color"],
+#loot input[type="range"],
+#lootPlain {
+  cursor: pointer;
+  accent-color: var(--gold);
+  padding: 3px;
+  width: 100%;
+}
+#lootPlain {
+  width: auto;
+}
+.lootFields {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 12px 0;
+}
+#lootPlainRow,
+#lootBaseRow {
+  display: block;
+  margin: 10px 0;
+}
+#loot details {
+  border-top: 1px solid #333845;
+  margin-top: 8px;
+}
+#loot summary {
+  padding: 10px 0 5px;
+  color: var(--gold);
+  cursor: pointer;
+}
+#lootReset {
+  margin-top: 10px;
+}
+#lootCode {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#lootChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  max-height: 50vh;
+  overflow: auto;
+}
+#lootChoices button {
+  height: auto;
+  min-height: 38px;
+  padding: 6px;
+}
+@media (max-width: 980px) {
+  .lootWrap {
+    padding: 12px;
+  }
+  .lootWorkspace {
+    gap: 10px;
+  }
+  .lootOrder,
+  .lootForm {
+    padding: 12px;
+  }
+  .lootBar {
+    flex-wrap: wrap;
+  }
+  .lootBar label {
+    flex-basis: 45%;
+  }
+
+  #loot h2,
+  #loot h3 {
+    font-size: 18px;
+  }
+}
+@media (max-width: 760px) {
+  #loot {
+    height: calc(100dvh - 96px);
+  }
+  .lootWorkspace {
+    display: flex;
+    flex-direction: column;
+  }
+  .lootEdit,
+  .lootOrder {
+    width: 100%;
+    position: static;
+  }
+  #lootRules {
+    max-height: 300px;
+    overflow: auto;
+  }
+  #lootScene {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    min-height: 176px;
+  }
+  #loot .lootBar button {
+    padding: 0 5px;
+    flex: 1;
+    font-size: 12px;
+  }
+  #lootHeroes {
+    gap: 5px;
+  }
+  #lootHeroes button {
+    font-size: clamp(11px, 2.8vw, 16px);
+    padding: 5px 2px;
+    justify-content: center;
+  }
+  #lootHeroes button[aria-pressed="true"]:before {
+    display: none;
+  }
+  #lootTemplates {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  #lootTemplates button {
+    display: grid;
+    grid-template-columns: 48% 1fr;
+    grid-template-rows: auto 1fr;
+  }
+  .lootExample {
+    grid-row: 1/3;
+    height: 155px;
+    gap: 2px;
+  }
+  .lootExample span {
+    font-size: 12px !important;
+    padding: 2px;
+  }
+  .lootCaption {
+    font-size: 17px;
+    padding: 10px 8px;
+  }
+  .lootCaption span,
+  .lootDescription {
+    font-size: 12px;
+  }
+  .lootDescription {
+    padding: 0 8px 8px;
+  }
+  #lootCount {
+    font-size: 12px;
+    line-height: 36px;
+  }
+  .lootManage h2 {
+    flex-basis: 100% !important;
+  }
+  .lootManage button {
+    font-size: 12px;
+  }
+  #loot button {
+    padding: 0 7px;
+  }
+  #loot .lootSearch select {
+    max-width: 42%;
+  }
+  #lootChoices {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 550px) {
+  #lootHeroes {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #lootHeroes button {
+    font-size: 15px;
+    background-position: center 27%;
+  }
+  #lootHeroes button:last-child {
+    grid-column: 2;
+  }
+  .lootBar {
+    gap: 8px;
+  }
+  .lootBar label {
+    flex-basis: 55%;
+  }
+  .lootManage {
+    gap: 5px;
+  }
+}
+#lootCatalog .lootLine {
+  flex-wrap: wrap;
+}
+#lootCatalogTitle {
+  min-width: 160px;
+  overflow-wrap: anywhere;
+}
+#lootCatalog .catalogTools {
+  align-items: end;
+  margin: 18px 0;
+}
+#lootCatalog .catalogTools > input {
+  flex: 2;
+  min-width: 220px;
+}
+#lootCatalog select {
+  flex: 1;
+  min-width: 145px;
+}
+#lootCatalog .catalogTools label {
+  flex: none;
+  max-width: 170px;
+}
+#lootCatalog #lootItemLevel {
+  width: 78px;
+}
+#lootImproved {
+  width: auto;
+  accent-color: var(--gold);
+}
+#lootCatalog .catalogSwitch button[aria-pressed="true"] {
+  color: var(--gold);
+  border-color: #c6a66e;
+  background: #392d21;
+}
+#lootResults {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(262px, 100%), 1fr));
+  gap: 10px;
+}
+#lootResults .catalogCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 118px;
+  height: auto;
+  padding: 14px 8px;
+  text-align: center;
+  border: 1px solid #343946;
+  background: #141922;
+  border-radius: 6px;
+  font: 13px Arial;
+  color: #aeb9cb;
+  overflow-wrap: anywhere;
+}
+#lootResults button.catalogCard:hover {
+  border-color: #d9ac66;
+  background: #202330;
+}
+#lootResults .catalogCard span:first-child {
+  font: 17px Georgia;
+  color: white;
+  padding: 3px 7px;
+  border: 1px solid #626874;
+  background: #0a0c13;
+  max-width: 100%;
+}
+#lootResults .catalogCard span[data-grade="Magic"] {
+  color: #9393ff;
+}
+#lootResults .catalogCard span[data-grade="Rare"] {
+  color: #ffef70;
+}
+#lootResults .catalogCard span[data-grade="Unique"] {
+  color: #de893e;
+}
+#lootResults button span:last-child {
+  color: var(--gold);
+}
+#lootMore {
+  margin: 18px auto;
+}
+@media (max-width: 600px) {
+  #lootCatalog .catalogSwitch button {
+    flex: auto;
+  }
+  #loot .lootManage button {
+    flex: auto;
+  }
+}
+#loot #lootBatch {
+  margin: 0 0 16px;
+  background: #131821;
+  border: 1px solid #554831;
+  border-radius: 7px;
+}
+#lootBatch summary {
+  padding: 14px 18px;
+  font: 19px Georgia;
+}
+#lootBatchCount {
+  font: 14px Arial;
+  color: #bcc0ce;
+}
+.batchBody {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 24px;
+  padding: 4px 18px 14px;
+}
+#lootBatchPreview {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 9px;
+  min-height: 145px;
+  background: radial-gradient(ellipse, #262337, #0b0d13);
+  padding: 12px;
+}
+#lootBatchPreview span {
+  font: 16px Georgia;
+  border: 1px solid #777;
+  background: #0c0d11;
+  padding: 2px 9px;
+  text-align: center;
+}
+#lootBatchPreview .batchHidden {
+  opacity: 0.55;
+}
+#lootBatchFields > div {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+}
+#lootBatchFields label {
+  cursor: pointer;
+  color: #e2e0da;
+}
+#lootBatchFields input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+#lootBatchFields input:not([type="checkbox"]),
+#lootBatchFields select {
+  height: 32px;
+  margin: 0;
+  cursor: pointer;
+}
+#lootBatchFields > div:not(:has(:checked)) input:not([type="checkbox"]),
+#lootBatchFields > div:not(:has(:checked)) select {
+  opacity: 0.6;
+}
+#lootBatchPalettes {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+#lootBatchPalettes button {
+  font: 15px Georgia;
+  height: 32px;
+  border-radius: 2px;
+}
+#lootBatch .lootLine {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+@media (max-width: 800px) {
+  .batchBody {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    padding: 10px;
+  }
+  #lootBatchFields > div {
+    grid-template-columns: 115px minmax(0, 1fr);
+  }
+}
+#lootBatch .batchBody > div {
+  min-width: 0;
+}
+#lootBatch .batchBody > div > label {
+  display: block;
+  margin-bottom: 10px;
+}
+#loot #lootBatchPreview button {
+  font: 16px Georgia;
+  border: 1px solid #777;
+  background: #0c0d11;
+  padding: 3px 10px;
+  height: auto;
+  border-radius: 0;
+}
+#lootBatchPreview button:hover {
+  outline: 1px solid var(--gold);
+}
+#lootResults .catalogLink {
+  background: none;
+  border: 0;
+  height: auto;
+  padding: 0;
+  color: var(--gold);
+  font-size: 13px;
+}
+#lootResults .catalogItem {
+  font-size: 13px;
+  height: 30px;
+  margin-top: 3px;
+}
+dialog:has(.consoleSync) {
+  width: min(570px, 96vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+.consoleSync p {
+  margin: 8px 0 12px;
+  font-size: 14px;
+  color: #c6ccda;
+}
+.consoleSync h3 {
+  color: var(--gold);
+  font: 19px Georgia;
+  margin: 16px 0 8px;
+}
+.consoleSync summary {
+  padding: 12px 0;
+}
+.consoleSync details {
+  border-block: 1px solid #373d4b;
+}
+.consoleSync a {
+  display: block;
+  color: var(--gold);
+  margin: 12px 0;
+}
+.consoleSync img {
+  width: 136px;
+  max-width: 100%;
+  border-radius: 4px;
+  display: block;
+}
+.consoleSync input[type="checkbox"] {
+  width: auto;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.manualPanel {
+  display: grid;
+  grid-template-columns: 1fr 140px;
+  gap: 15px;
+}
+.manualPanel section:last-child p {
+  font-size: 12px;
+}
+.syncStatus:not(:empty) {
+  border-left: 2px solid var(--gold);
+  padding: 5px 12px;
+  color: #f3d9ac;
+}
+.syncBar {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.syncBar h3 {
+  margin: 0;
+  flex: 1;
+}
+.syncBar button {
+  font-size: 12px;
+  padding: 0 8px;
+}
+.consoleSync select {
+  margin-bottom: 12px !important;
+}
+@media (max-width: 1150px) {
+  .lootBar {
+    flex-wrap: wrap;
+  }
+  .lootBar label {
+    flex-basis: 45%;
+  }
+}
+@media (max-width: 550px) {
+  .manualPanel {
+    grid-template-columns: 1fr;
+  }
+  .manualPanel section:last-child {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+  }
+  .consoleSync button {
+    height: auto;
+    min-height: 38px;
+    padding: 6px 10px;
+  }
+}
+.consoleSync,
+.consoleSync section {
+  background: transparent;
+  overflow: visible;
+}
+.consoleSync .manualPanel section {
+  flex: initial;
+}
+.gggNotice {
+  padding: 6px 16px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--muted);
+}

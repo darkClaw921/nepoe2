@@ -1,0 +1,61 @@
+Show
+    BaseType == "Divine Orb"
+    SetFontSize 45
+    SetTextColor 170 16 16
+    SetBackgroundColor 255 241 211
+    SetBorderColor 255 69 44
+    PlayEffect Red
+
+Show
+    BaseType == "Exalted Orb"
+    SetFontSize 41
+    SetTextColor 255 244 198
+    SetBackgroundColor 89 42 14
+    SetBorderColor 255 225 145
+    PlayEffect Yellow
+
+Show
+    Rarity == Unique
+    SetFontSize 40
+    SetTextColor 255 180 106
+    SetBackgroundColor 49 27 18
+    SetBorderColor 228 143 68
+    PlayEffect Orange
+
+Show
+    Class == "Sceptres"
+    Rarity == Rare
+    SetFontSize 38
+    SetTextColor 205 255 250
+    SetBackgroundColor 16 47 56
+    SetBorderColor 121 235 224
+    PlayEffect Green
+
+Show
+    Class == "Wands"
+    Rarity == Rare
+    SetFontSize 38
+    SetTextColor 205 255 250
+    SetBackgroundColor 16 47 56
+    SetBorderColor 121 235 224
+    PlayEffect Green
+
+Show
+    Rarity == Rare
+    SetFontSize 32
+    SetTextColor 255 241 137
+    SetBackgroundColor 30 27 16
+    SetBorderColor 227 191 104
+
+Show
+    Class == "Stackable Currency"
+    SetFontSize 34
+    SetTextColor 255 229 174
+    SetBackgroundColor 36 30 23
+    SetBorderColor 217 189 134
+
+Hide
+    Class == "Claws" "Flails" "One Hand Axes" "Two Hand Axes" "Sceptres" "Wands" "Bows" "Quivers" "One Hand Swords" "Two Hand Swords" "Daggers" "Traps" "Two Hand Maces" "One Hand Maces" "Staves" "Foci" "Spears" "Bucklers" "Crossbows" "Quarterstaves" "Talismans" "Boots" "Gloves" "Helmets" "Body Armours" "Crest Shields" "Tower Shields" "Targes" "Rings" "Belts" "Amulets" "Charms" "Life Flasks" "Mana Flasks" "Jewels"
+    Rarity <= Magic
+
+Show
