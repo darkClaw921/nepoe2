@@ -134,7 +134,7 @@
     by("build").hidden = !build;
     by("buildTab").setAttribute("aria-pressed", build);
     if (build) window.Planner.show();
-    else window.Planner.hide();
+    else window.Planner.hide(on ? "trade" : loot ? "loot" : "");
     by("loot").hidden = !loot;
     by("lootTab").setAttribute("aria-pressed", loot);
     if (loot) openLoot();
@@ -530,7 +530,7 @@
   showWatches();
 
   if (
-    ["build", "builds", "craft"].includes(
+    ["build", "builds", "craft", "top"].includes(
       new URLSearchParams(location.search).get("tab"),
     )
   )

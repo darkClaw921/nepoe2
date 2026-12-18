@@ -4,13 +4,13 @@
     U = BuildUI,
     R = BuildResults,
     C = BuildCraft,
+    Top = window.BuildTop,
     P = BuildPicker;
   const { e, btn, tabs, name, asset } = U;
   const root = by("build");
-  let view =
-    new URLSearchParams(location.search).get("tab") === "craft"
-      ? "craft"
-      : "plan";
+  const entry = new URLSearchParams(location.search).get("tab");
+  let view = entry === "craft" || (entry === "top" && Top) ? entry : "plan";
+  let galleryDraft;
   let plan,
     craft,
     pinned,
@@ -94,7 +94,7 @@
       worker.postMessage(busy);
       timeout = setTimeout(() => failed("Превышено время расчёта."), 30000);
     }
-    if (current.impact) paintImpact();
+    if (current?.impact) paintImpact();
     else paint();
   }
   function job(p, t = state) {
@@ -158,13 +158,21 @@
   }
   function calculate() {
     clearTimeout(timer);
-    const c =
-      view === "craft" && craft?.item && !C.applyIssue(craft, plan)
-        ? craft
-        : null;
-    preview = c ? K.replace(plan, c.slot, c.item, state.ids) : null;
-    current = { base: job(plan), trial: preview && job(preview) };
-    queue = [current.base, ...(preview ? [current.trial] : [])];
+    if (view === "top") {
+      const guide = Top.selection()?.build;
+      current = { base: job(plan), guide: guide && job(guide.loadout, guide) };
+      queue = guide
+        ? [current.guide, ...(Top.comparing() ? [current.base] : [])]
+        : [];
+    } else {
+      const c =
+        view === "craft" && craft?.item && !C.applyIssue(craft, plan)
+          ? craft
+          : null;
+      preview = c ? K.replace(plan, c.slot, c.item, state.ids) : null;
+      current = { base: job(plan), trial: preview && job(preview) };
+      queue = [current.base, ...(preview ? [current.trial] : [])];
+    }
     if (!worker && !failure && queue.some((j) => !cache.has(j.key)))
       startEngine();
     paint();
@@ -175,7 +183,7 @@
   function paint() {
     const el = by("bpSummary"),
       mini = by("bpMini");
-    if (!el || !opened) return;
+    if (!opened || (!el && view !== "top")) return;
     const base = baseResult(),
       trial = current?.trial && cache.get(current.trial.key);
     const chosen = preview || plan,
@@ -187,6 +195,15 @@
     const message = failure
       ? `<div class="bp-pad"><h3>Расчёт недоступен</h3><p>Не удалось рассчитать этот вариант. Можно изменить сборку или повторить загрузку.</p>${btn("retry", "Повторить")}<details><summary>Подробности</summary><p>${e(failure)}</p></details></div>`
       : `<div class="bp-pad bp-loading" role="status">${loading}</div>`;
+    if (view === "top") {
+      Top.stats(
+        current?.guide && cache.get(current.guide.key),
+        base,
+        plan,
+        message,
+      );
+      return;
+    }
     if (base) {
       R.modes(plan, base);
       R.granted(plan, base);
@@ -212,11 +229,61 @@
     paintImpact();
   }
   function setView(key) {
+    if (view === "top" && key !== "top")
+      leaveGallery(key === "craft" ? "craft" : "build");
     view = key;
+    if (key !== "top" && state.loadout !== plan) {
+      state.loadout = plan;
+      write("poe-draft", state);
+    }
     if (view === "craft" && !craft)
       craft = C.create("Weapon 1", plan.gear["Weapon 1"]);
     root.scrollTop = 0;
     render(true);
+  }
+  function leaveGallery(tab = "build") {
+    galleryDraft = null;
+    Top.syncLocation(tab);
+  }
+  function applyGuide(id, toTree) {
+    const guide = Top.selection();
+    if (!guide || guide.id !== id) return;
+    const apply = () => {
+      record();
+      pinned =
+        Top.comparing() && baseResult() ? R.data(plan, baseResult()) : null;
+      leaveGallery(toTree ? "" : "build");
+      view = "plan";
+      craft = null;
+      root.scrollTop = 0;
+      restore(structuredClone(guide.build));
+      if (toTree) {
+        by("treeTab").click();
+        fitTree([
+          start,
+          ...state.ids.map((id) => graph[id]).filter((n) => !n.ascendancyName),
+        ]);
+      } else home();
+      toast(
+        "Открыт билд «" + guide.title + "». Вернуть прежний можно кнопкой ↶",
+      );
+    };
+    if (
+      !state.ids.length &&
+      !state.character &&
+      !craft &&
+      (!state.loadout || plan.example)
+    )
+      return apply();
+    P.confirm(
+      "Открыть «" + guide.title + "»?",
+      "Будут заменены дерево, предметы, умения и условия боя в черновике. Предыдущий билд можно вернуть кнопкой ↶. Сохранённые копии останутся в «Моих билдах»." +
+        (craft
+          ? " Неприменённые изменения предмета в крафте будут потеряны."
+          : ""),
+      "Открыть билд",
+      apply,
+    );
   }
   function render(fresh = false) {
     if (!opened || !plan) return;
@@ -226,6 +293,7 @@
     const before = by("bpModList")?.scrollTop || 0;
     const focus = document.activeElement?.dataset?.field;
     const page = {
+      top: () => Top.page(),
       plan: () => U.equipment(plan) + U.skills(plan),
       craft: () => C.itemCard(craft, plan) + C.picker(craft),
       config: () => U.config(plan),
@@ -233,23 +301,48 @@
     }[view]();
     const views = {
       plan: "Сборка",
+      ...(Top ? { top: "Топ билдов" } : {}),
       craft: "Свойства и крафт",
       config: "Бой",
       details: "Расчёты",
     };
     const actions =
-      view === "craft"
-        ? btn("pasteItem", "Вставить из игры", craft.slot, "bp-link") +
-          btn("cancel", "← К сборке", "", "bp-link")
-        : `<div class="bp-inline">${plan.example ? '<span class="bp-example">Пример</span>' : btn("example", "Загрузить пример", "", "bp-link")}${btn("blank", "С нуля", "", "bp-link")}</div>` +
-          btn("undo", "↶", "", "bp-history", "Отменить", !past.length) +
-          btn("redo", "↷", "", "bp-history", "Повторить", !future.length);
+      view === "top"
+        ? btn("view", "К моей сборке", "plan", "bp-link bt-return")
+        : view === "craft"
+          ? btn("pasteItem", "Вставить из игры", craft.slot, "bp-link") +
+            btn("cancel", "← К сборке", "", "bp-link")
+          : `<div class="bp-inline">${plan.example ? '<span class="bp-example">Пример</span>' : btn("example", "Загрузить пример", "", "bp-link")}${btn("blank", "С нуля", "", "bp-link")}</div>` +
+            btn("undo", "↶", "", "bp-history", "Отменить", !past.length) +
+            btn("redo", "↷", "", "bp-history", "Повторить", !future.length);
     root.innerHTML = `<div class="bp-shell">
      <div class="bp-top">${tabs("view", views, view)}<div class="bp-actions">${actions}</div></div>
-     <button class="bp-mini" data-act="summary" id="bpMini"></button>
-     <div class="bp-grid bp-view-${view}">${page}<div class="bp-card bp-summary" id="bpSummary"></div></div>
+     ${
+       view === "top"
+         ? page
+         : `<button class="bp-mini" data-act="summary" id="bpMini"></button>
+     <div class="bp-grid bp-view-${view}">${page}<div class="bp-card bp-summary" id="bpSummary"></div></div>`
+     }
      <div class="bp-source">Планировщик PoE 2 · <a href="https://poe2db.tw/ru/Modifiers" rel="noopener noreferrer" target="_blank">PoE2DB</a> · <a href="https://github.com/PathOfBuildingCommunity/PathOfBuilding-PoE2" rel="noopener noreferrer" target="_blank">Path of Building Community</a> · Данные и изображения © Grinding Gear Games · Неофициальный проект</div>
    </div>`;
+    if (view === "top") {
+      galleryDraft = state;
+      preview = null;
+      queue = [];
+      clearTimeout(timer);
+      if (Top.ready()) Top.mount(calculate);
+      else
+        Top.load()
+          .then(() => {
+            if (opened && view === "top" && by("btPending")) render(true);
+          })
+          .catch((err) => {
+            if (by("btPending"))
+              by("btPending").innerHTML =
+                e(err.message) + btn("view", "Повторить", "top");
+          });
+      return;
+    }
     calculate();
     if (!fresh) {
       for (const [k, v] of detailState) if (by(k)) by(k).open = v;
@@ -278,13 +371,20 @@
   }
   function treeChanged() {
     if (!available || !opened) return;
+    if (view === "top" && galleryDraft && state !== galleryDraft) {
+      leaveGallery();
+      view = "plan";
+      root.scrollTop = 0;
+    }
     const changed = !plan || state.loadout !== plan;
     if (changed) {
       plan = state.loadout
         ? K.sanitize(state.loadout)
         : K.sanitize(K.starter(state.hero));
-      state.loadout = plan;
-      write("poe-draft", state);
+      if (view !== "top") {
+        state.loadout = plan;
+        write("poe-draft", state);
+      }
       craft = null;
     }
     if (
@@ -335,7 +435,8 @@
         "</div>";
     }
   }
-  function hide() {
+  function hide(tab = "") {
+    if (view === "top") Top.syncLocation(tab);
     opened = false;
     clearTimeout(releaseTimer);
     if (worker)
@@ -361,6 +462,9 @@
     );
   }
   function click(act, key) {
+    if (view === "top" && (act === "btApply" || act === "btTree"))
+      return applyGuide(key, act === "btTree");
+    if (view === "top" && act.startsWith("bt")) return Top.click(act, key);
     switch (act) {
       case "reload":
         return show();
@@ -492,6 +596,7 @@
     }
   }
   function change(input) {
+    if (view === "top") return Top.filter(input);
     const key = input.dataset.field;
     if (!key) return;
     const value = input.type === "checkbox" ? input.checked : input.value;
@@ -571,6 +676,7 @@
   });
   root.addEventListener("input", (event) => {
     const el = event.target;
+    if (view === "top" && el.id === "btQuery") return Top.filter(el);
     if (el.id === "bpModQuery") {
       craft.q = el.value;
       C.search(craft);
@@ -585,6 +691,18 @@
       /^(INPUT|SELECT|TEXTAREA)$/.test(event.target.tagName)
     )
       return;
+    if (view === "top") {
+      if (event.key === "/" && by("btQuery")?.offsetWidth) {
+        event.preventDefault();
+        by("btQuery").focus();
+      } else if (
+        event.key === "Escape" &&
+        root.querySelector(".bt-back")?.offsetWidth
+      ) {
+        Top.click("btBack");
+      }
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.code === "KeyZ") {
       event.preventDefault();
       if (view === "craft") {
@@ -592,5 +710,10 @@
       } else by(event.shiftKey ? "redo" : "undo").click();
     }
   });
-  window.Planner = { show, hide, treeChanged };
+  window.Planner = {
+    show,
+    hide,
+    treeChanged,
+    guide: () => (opened && view === "top" ? Top.visible() : null),
+  };
 })();

@@ -13,14 +13,11 @@ images["accountQR"] = (
     "data:image/png;base64,"
     + base64.b64encode(Path("assets/account.png").read_bytes()).decode()
 )
-html = html.replace(
-    '<link rel="stylesheet" href="style.css" />',
-    "<style>" + Path("style.css").read_text() + "</style>",
-)
-html = html.replace(
-    '<link rel="stylesheet" href="assets/build.css" />',
-    "<style>" + Path("assets/build.css").read_text() + "</style>",
-)
+for sheet in ("style.css", "assets/build.css", "assets/build-top.css"):
+    html = html.replace(
+        f'<link rel="stylesheet" href="{sheet}" />',
+        "<style>" + Path(sheet).read_text() + "</style>",
+    )
 for script in (
     "assets/tree.js",
     "app.js",
@@ -35,12 +32,18 @@ for script in (
     "assets/build-results.js",
     "assets/build-craft.js",
     "assets/build-picker.js",
+    "assets/build-top.js",
     "assets/build.js",
     "trade.js",
 ):
     source = Path(script).read_text().replace("</script", r"<\/script")
     if script == "assets/qrcode.js":
         source = "/*" + Path("assets/qrcode.LICENSE.txt").read_text() + "*/\n" + source
+    if script == "assets/build-top.js":
+        source = (
+            Path("assets/build-presets.js").read_text().replace("</script", r"<\/script")
+            + source
+        )
     if script == "assets/build-model.js":
         source = (
             Path("assets/build-data.js").read_text().replace("</script", r"<\/script")

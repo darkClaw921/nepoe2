@@ -1000,8 +1000,7 @@ function showAsc() {
   draw();
 }
 by("goAsc").onclick = showAsc;
-by("fit").onclick = () => {
-  const points = Object.values(graph);
+function fitTree(points) {
   const xs = points.map((n) => n.x),
     ys = points.map((n) => n.y);
   const l = Math.min(...xs),
@@ -1015,7 +1014,8 @@ by("fit").onclick = () => {
     Math.min((W - 45) / (r - l + 720), (H - 120) / (b - t + 720)),
   );
   draw();
-};
+}
+by("fit").onclick = () => fitTree(Object.values(graph));
 by("panel").onclick = () => aside.classList.toggle("open");
 function library() {
   const builds = read("poe-builds") || [];
@@ -1042,15 +1042,24 @@ function library() {
 }
 by("library").onclick = library;
 by("save").onclick = () => {
-  modal("Сохранить билд", "Копия останется в этом браузере.");
+  const guide = window.Planner?.guide();
+  const data = guide?.build ?? state;
+  modal(
+    "Сохранить билд",
+    guide
+      ? "В «Мои билды» добавится копия из подборки. Ваш черновик останется без изменений."
+      : "Копия останется в этом браузере.",
+  );
   const input = document.createElement("input");
-  const character = state.character || classes[state.hero].name;
-  const kit = state.loadout;
+  const character = data.character || classes[data.hero].name;
+  const kit = data.loadout;
   const gem = window.BUILD_DB?.gems[kit?.skills?.[kit.main]?.id];
   input.value = (
-    gem?.en
-      ? `${character} · ${gem.ru || gem.en} · ур. ${kit.level}`
-      : `${character} · ${state.ids.length} пасс. ум.`
+    guide
+      ? `${character} · ${guide.title} · ур. ${kit.level}`
+      : gem?.en
+        ? `${character} · ${gem.ru || gem.en} · ур. ${kit.level}`
+        : `${character} · ${data.ids.length} пасс. ум.`
   ).slice(0, 60);
   input.maxLength = 60;
   body.append(input);
@@ -1060,7 +1069,7 @@ by("save").onclick = () => {
     () => {
       if (!input.value.trim()) return;
       const builds = read("poe-builds") || [];
-      builds.unshift({ name: input.value.trim(), data: state });
+      builds.unshift({ name: input.value.trim(), data });
       write("poe-builds", builds);
       dialog.close();
       toast("Билд сохранён");
@@ -1072,9 +1081,9 @@ by("save").onclick = () => {
   };
   input.select();
 };
-const encode = () =>
+const encode = (data = state) =>
   btoa(
-    JSON.stringify({ ...state, character: undefined }).replace(
+    JSON.stringify({ ...data, character: undefined }).replace(
       /[\u007f-\uffff]/g,
       (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"),
     ),
@@ -1110,7 +1119,7 @@ by("share").onclick = () => {
     "Скопируйте код и вставьте его в это же окно на другом устройстве с планировщиком.",
   );
   const input = document.createElement("input");
-  input.value = encode();
+  input.value = encode(window.Planner?.guide()?.build);
   body.append(input);
   const row = actions();
   button(
