@@ -187,7 +187,7 @@
     dagger: ["ViperStrike", "EtherealKnives", "RapidAttacksSupport"],
     bow: ["LightningArrow", "LightningRod", "AddedLightningDamageSupport"],
     poison: ["PoisonBurstArrow", "VineArrow", "RapidAttacksSupport"],
-    trap: ["FreezingTrap", "Shroud", "AddedColdDamageSupport"],
+    trap: ["FreezingTrap", "ConcussiveTrap", "AddedColdDamageSupport"],
     shield: ["RollingSlam", "Boneshatter", "RapidAttacksSupport"],
     mace: ["Earthquake", "RollingSlam", "MagnifiedAreaSupport"],
     ice: ["IceNova", "FrostBomb", "AddedColdDamageSupport"],
@@ -216,12 +216,17 @@
     ShrapnelTrap: "trap",
     VipersBite: "dagger",
     ViperStrike: "dagger",
+    BladeOfNight: "dagger",
+    WhirlingBlades: "dagger",
     LightningArrow: "bow",
     IceShot: "bow",
+    GasArrow: "bow",
     Snipe: "bow",
     PoisonBurstArrow: "poison",
     Stampede: "mace",
     Earthquake: "mace",
+    Earthshatter: "shield",
+    Sunder: "mace",
     ShieldWall: "shield",
     Spark: "spark",
     Arc: "spark",
@@ -232,6 +237,8 @@
     CorpseCloud: "chaos",
     SkeletalSniper: "minions",
     LightningSpear: "spear",
+    ExplosiveSpear: "spear",
+    WildProtector: "spear",
     ThunderousLeap: "spear",
     Spearfield: "spear",
     FallingThunder: "staff",
@@ -240,6 +247,7 @@
     GalvanicRounds: "crossbow",
     IncendiaryShot: "crossbow",
     FragmentationRounds: "crossbow",
+    PermafrostBolts: "crossbow",
     ExplosiveGrenade: "grenade",
     ThrashingVines: "vines",
     Entangle: "vines",
@@ -247,9 +255,15 @@
     LunarAssault: "wolf",
   };
   const mainOf = (row) => row.build.loadout.skills[row.build.loadout.main];
+  const stepAt = (row, level) => row.steps?.findLast((s) => s.level <= level);
   const unlock = (row) => {
     const g = mainOf(row);
-    return thresholds[BuildKit.gem(g.id).tier - 1] || row.build.loadout.level;
+    // A switch can require more than the gem, e.g. a level 50 unique bow.
+    return (
+      row.steps?.find((s) => s.skills[0] === g.id)?.level ||
+      thresholds[BuildKit.gem(g.id).tier - 1] ||
+      row.build.loadout.level
+    );
   };
   const gemsAt = (level) => thresholds.filter((v) => v <= level).length;
   // PoB 2 CalcTools.getGemStatRequirement for the level of an uncut gem.
@@ -369,14 +383,33 @@
       [start, second, early] = starts[family];
     const goal = BuildKit.gem(main.id),
       primary = attribute(BuildKit.gem(start));
+    const step = stepAt(row, level);
+    const prepared = {};
+    for (const [slot, changes] of Object.entries(row.swaps || {})) {
+      const change = changes.find(
+        ([from, until]) => level >= from && level < until,
+      );
+      if (change) prepared[slot] = change[2];
+    }
     const p = BuildKit.blank();
     p.level = level;
     p.config.resistancePenalty =
       -10 * [16, 30, 43, 51, 59, 65].filter((n) => level >= n).length;
     p.quests = level >= 65;
+    if (step && !p.quests)
+      p.questSpirit =
+        level >= 55 ? 100 : level >= 36 ? 60 : level >= 10 ? 30 : 0;
     const stats = [...classes[build.hero].base];
     for (const choice of Object.values(build.attrs)) stats[choice] += 5;
     const add = (slot, id, mods) => {
+      const unique = prepared[slot];
+      if (unique) {
+        const item = BuildKit.itemFor(unique, true, level);
+        if (BuildKit.base(item).req.every((n, i) => n <= stats[i])) {
+          p.gear[slot] = item;
+          return;
+        }
+      }
       if (!id) return;
       const item = (p.gear[slot] = equip(id, level, mods));
       for (const m of item.mods) {
@@ -389,9 +422,9 @@
     const secondary = BuildKit.gem(start).stat.findIndex(
       (weight, i) => weight > 0 && i !== primary,
     );
-    if (level >= 5)
+    if (level >= 5 || prepared["Ring 1"])
       add("Ring 1", "FourRing1", [attributes[primary], life, all, fire, mana]);
-    if (level >= 10)
+    if (level >= 10 || prepared["Ring 2"])
       add("Ring 2", "FourRing1", [
         attributes[secondary === -1 ? primary : secondary],
         life,
@@ -399,7 +432,7 @@
         cold,
         mana,
       ]);
-    if (level >= 12)
+    if (level >= 12 || prepared.Amulet)
       add("Amulet", "FourAmulet1", [
         / to all Attributes$/,
         life,
@@ -407,7 +440,14 @@
         all,
         mana,
       ]);
-    if (level >= 15) add("Belt", "FourBelt1", [life, fire, lightning, cold]);
+    if (level >= 15 || prepared.Belt)
+      add("Belt", "FourBelt1", [
+        life,
+        ...(prepared.Boots ? [attributes[0]] : []),
+        fire,
+        lightning,
+        cold,
+      ]);
     const kind = primary === 2 ? "Int" : primary === 0 ? "Str" : "Dex";
     const spellcaster = goal.type === "Spell",
       minions = family === "minions";
@@ -425,7 +465,7 @@
       ],
       ["Boots", "Boots", [movement, life, cold, fire, lightning]],
     ]) {
-      if (level < 4 && slot !== "Body Armour") continue;
+      if (level < 4 && slot !== "Body Armour" && !prepared[slot]) continue;
       if (slot === "Body Armour" && build.ids.includes("9988"))
         add(slot, baseFor(slot, level, stats, "Four" + type + kind), []);
       else add(slot, baseFor(slot, level, stats, "Four" + type + kind), mods);
@@ -472,20 +512,44 @@
         cast,
         fire,
       ]);
+    if (hands === "Dagger" && step && target.gear["Weapon 2"])
+      add("Weapon 2", first, [added, phys, speed, / to Accuracy Rating$/]);
     const id =
-      goal.tier && availableLevel(goal, level, stats) ? main.id : start;
-    const ids = [...new Set([id, start, second])];
+      step?.skills[0] ||
+      (goal.tier && availableLevel(goal, level, stats) ? main.id : start);
+    const ids = step?.skills || [...new Set([id, start, second])];
+    // Each colour of support needs five points of its own attribute per gem.
+    const capacity = stats.map((value) => Math.floor(value / 5));
     for (const key of ids) {
-      const gem = BuildKit.gem(key),
-        rank = availableLevel(gem, level, stats);
-      if (!rank || BuildKit.grantKind({ id: key })) continue;
-      const g = BuildKit.skill(key, rank);
-      if (key === id) {
+      const source = target.skills.find((g) => g.id === key);
+      let g;
+      if (source?.grant) {
+        const grant = row.grants?.[key];
+        if (
+          !grant ||
+          !(
+            build.ids.includes(grant) ||
+            Object.values(p.gear).some((item) => item.unique === grant)
+          )
+        )
+          continue;
+        g = {
+          ...source,
+          level: source.grant === "tree" ? gemsAt(level) : source.level,
+          supports: [],
+        };
+      } else {
+        const gem = BuildKit.gem(key),
+          rank = availableLevel(gem, level, stats);
+        if (!rank || BuildKit.grantKind({ id: key })) continue;
+        g = BuildKit.skill(key, rank);
+      }
+      if (key === id || (step && !source?.grant && source?.supports.length)) {
         const limit = [4, 10, 32, 55, 75].filter((n) => n <= level).length;
         const tier = 1 + [20, 38, 54, 66].filter((n) => n <= level).length;
         const supports =
-          id === main.id
-            ? main.supports.filter(
+          source && (step || id === main.id)
+            ? source.supports.filter(
                 (s) =>
                   (BuildKit.gem(s.id).tier || 6) <= tier &&
                   // This support needs a source of ground effects in the link.
@@ -493,8 +557,23 @@
               )
             : [];
         g.supports = supports.slice(0, limit).map((s) => ({ ...s }));
-        if (limit && !g.supports.length)
+        if (limit && key === id && !g.supports.length && !source?.grant)
           g.supports = [{ id: early, enabled: true }];
+        if (step) {
+          g.supports = g.supports.filter((support) => {
+            const colour = attribute(BuildKit.gem(support.id));
+            if (!capacity[colour]) return false;
+            capacity[colour]--;
+            return true;
+          });
+          if (source?.set) g.set = source.set;
+          // Hit supports apply to the explosion. Charged Mark adds a third
+          // triggered skill to this group when that support becomes available.
+          if (key === "BloodhoundsMark")
+            g.active = g.supports.some((s) => s.id === "ChargedMarkSupport")
+              ? 3
+              : 2;
+        }
       }
       p.skills.push(g);
     }
@@ -526,6 +605,7 @@
     route,
     adapt,
     unlock,
+    stepAt,
     costOf,
     grants,
     isAsc,

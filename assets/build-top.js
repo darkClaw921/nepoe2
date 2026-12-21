@@ -9,7 +9,31 @@
   const key = "poe-favorite-guides";
   const stored = read(key);
   const favorites = new Set(Array.isArray(stored) ? stored : []);
-  const filters = { hero: "", stage: "", style: "", search: "", stars: false };
+  const filters = {
+    hero: "",
+    stage: "",
+    style: "",
+    search: "",
+    stars: false,
+    focus: "",
+  };
+  const goals = {
+    "": ["Все билды", "Любой этап", ["Первые карты", "Эндгейм"]],
+    acts: ["Быстрые акты", "Любой старт", ["С нуля", "С экипировкой"]],
+    endgame: ["Топ эндгейма", "Любая цель", ["Карты", "Боссы"]],
+  };
+  const roles = { maps: "Карты", boss: "Боссы", both: "Карты и боссы" };
+  const startType = (row) => (row.acts.prepared ? "С экипировкой" : "С нуля");
+  const inFocus = (row) => !filters.focus || !!row[filters.focus];
+  function matchesStage(row) {
+    if (!filters.stage) return true;
+    if (filters.focus === "acts") return startType(row) === filters.stage;
+    if (filters.focus === "endgame")
+      return (
+        row.endgame.role === "both" || roles[row.endgame.role] === filters.stage
+      );
+    return filters.stage === stage(row.build.loadout);
+  }
   const paths = {
     star: '<path d="m12 3 2.8 5.6 6.2.9-4.5 4.4 1.1 6.1-5.6-2.9L6.4 20l1.1-6.1L3 9.5l6.2-.9Z"/>',
     search: '<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',
@@ -18,30 +42,48 @@
     back: '<path d="m14 6-6 6 6 6"/>',
     arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
     compare: '<path d="M4 8h15l-4-4m5 12H5l4 4"/>',
+    acts: '<path d="M14 2 4 14h7l-1 8 10-13h-7z"/>',
+    endgame:
+      '<path d="M3 3l4 1 11 12-2 2L4 7zM14 20l6-6m-3 3 4 4M14 9l3-5 4-1-1 4-5 5M4 14l6 6m-7 1 6-6"/>',
   };
   const svg = (id) =>
     `<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">${paths[id]}</svg>`;
   const stage = (p) => (p.level <= 82 ? "Первые карты" : "Эндгейм");
-  // Public top ten of the softcore trade ladder, 18 December 2026.
-  // Shares are for ascendancies, never individual skills or these presets.
-  const ladder = new Map([
-    ["Duelist1", 22.18],
-    ["Monk3", 12.81],
-    ["Shadow2", 10.43],
-    ["Ranger1", 6.74],
-    ["Witch1", 6.24],
-    ["Mercenary3", 5.31],
-    ["Shadow1", 4.73],
-    ["Warrior1", 3.91],
-    ["Witch2", 2.92],
-    ["Duelist2", 2.65],
-  ]);
+  const buildSource = [
+    "9SKY · 20.12.2026",
+    "https://ninthskygames.com/en/poe2/guides/poe2-build-tier-list",
+  ];
+  const classSource = [
+    "9SKY · 20.12.2026",
+    "https://ninthskygames.com/en/poe2/guides/poe2-ascendancy-tier-list",
+  ];
+  // Only entries with an absolute count in the 20 December softcore snapshot.
+  const ladder = {
+    Duelist1: 28989,
+    Monk3: 17328,
+    Shadow2: 11956,
+    Ranger1: 7577,
+    Witch1: 7185,
+    Mercenary3: 7175,
+    Warrior1: 5455,
+    Shadow1: 5231,
+    Witch2: 3769,
+    Duelist2: 3729,
+    Huntress2: 3228,
+    Ranger3: 2667,
+    Sorceress1: 2628,
+    Witch3: 2400,
+    Mercenary1: 2159,
+    Druid2: 1950,
+    Huntress3: 1793,
+    Warrior3: 1680,
+  };
   function popularity(row) {
-    const share = ladder.get(row.build.asc);
-    if (!share) return "";
+    const population = ladder[row.target?.build.asc || row.build.asc];
+    if (!population) return "";
     return `<div class="bt-popularity">
-      Доля восхождения «${e(row.ascName)}» в лиге · <b>${fmt(share)}%</b>
-      <a href="https://poe.ninja/poe2/builds/conquerorsofwraeclast" title="Conquerors of Wraeclast · 123 810 персонажей · 18 декабря 2026" target="_blank" rel="noopener noreferrer">poe.ninja · 18.12.2026 ↗</a>
+      Восхождение «${e(row.ascName)}» выбрали <b>${fmt((population * 100) / 124079, 1)}%</b> игроков в выборке.
+      ${link(classSource)}
     </div>`;
   }
   const plural = new Intl.PluralRules("ru");
@@ -58,6 +100,7 @@
     mappedGuide,
     profile =
       query.get("tab") === "top" ? L.settings(Object.fromEntries(query)) : null,
+    previewLevel = false,
     compare = false,
     detail = false,
     scroll = 0;
@@ -85,6 +128,20 @@
       DATA.aliases[hero],
       DATA.aliases[asc],
       stage(p),
+      row.acts && "быстрые акты кампания прокачка " + startType(row),
+      row.endgame && "эндгейм " + roles[row.endgame.role],
+      ...(row.steps || [])
+        .flatMap((s) => s.skills)
+        .flatMap((id) => {
+          const g = K.gem(id);
+          return [g.ru, g.en];
+        }),
+      ...Object.values(row.swaps || {})
+        .flat()
+        .flatMap(([, , id]) => {
+          const item = K.db().uniques[id];
+          return [item.ru, item.en];
+        }),
       ...row.refs.map(([label]) => label),
       ...p.skills
         .flatMap((g) => [g, ...g.supports])
@@ -128,9 +185,12 @@
     const slug =
       query.get("tab") === "top" && query.get("class")?.toLowerCase();
     selected = catalog.find((r) => r.id === id);
+    const mode = query.get("tab") === "top" && query.get("focus");
+    if (["acts", "endgame"].includes(mode) && (!selected || selected[mode]))
+      filters.focus = mode;
     if (selected) {
       detail = true;
-      filters.hero = selected.build.hero;
+      filters.hero = filters.focus ? "" : selected.build.hero;
     } else if (id) {
       toast("Билд не найден. Открыта вся подборка.");
     } else if (slug) {
@@ -143,9 +203,11 @@
       return;
     }
     pendingCharacter = null;
+    previewLevel = false;
     profile = L.settings({ ...progression, level });
     Object.assign(filters, {
       hero,
+      focus: "",
       style: "",
       stage: "",
       stars: false,
@@ -159,6 +221,8 @@
     scroll = 0;
   }
   function writeLevel(link, active = true) {
+    if (active && filters.focus) link.searchParams.set("focus", filters.focus);
+    else link.searchParams.delete("focus");
     for (const key of ["level", "bonus", "ascend"]) {
       link.searchParams.delete(key);
       if (active && profile?.[key] != null)
@@ -211,12 +275,14 @@
     }
   }
   const total = (id) =>
-    catalog.filter((item) => !id || item.build.hero === id).length;
+    catalog.filter((item) => inFocus(item) && (!id || item.build.hero === id))
+      .length;
   function rail() {
     return ["", ...heroKeys]
       .map((id) => {
         const label = id ? classes[id].name : "Все классы";
-        return `<button type="button" data-act="btHero" data-key="${id}" aria-pressed="${filters.hero === id}" title="${e(label)} · ${total(id)}">
+        const n = total(id);
+        return `<button type="button" data-act="btHero" data-key="${id}" aria-pressed="${filters.hero === id}" title="${e(label)} · ${n}" ${n ? "" : "disabled"}>
         ${id ? `<img alt="" src="${e(asset(id))}" draggable="false"/>` : svg("all")}
         <span>${e(label)}</span></button>`;
       })
@@ -224,6 +290,29 @@
   }
   function control(type, label, values) {
     return `<select id="bt-${type}" aria-label="${label}" data-bt="${type}"><option value="">${label}</option>${opt(Object.fromEntries(values.map((s) => [s, s])), filters[type])}</select>`;
+  }
+  function goalControl() {
+    const [, label, choices] = goals[filters.focus];
+    return control("stage", label, choices);
+  }
+  function collections() {
+    return `<div class="bt-collections">
+      <div class="bt-goals" role="group" aria-label="Цель сборки">
+        ${Object.entries(goals)
+          .map(
+            ([key, [label]]) =>
+              `<button type="button" data-act="btFocus" data-key="${key}" aria-pressed="${filters.focus === key}">${key ? svg(key) : ""}${label}</button>`,
+          )
+          .join("")}
+      </div>
+      <span id="btEdition">${edition()}</span>
+    </div>`;
+  }
+  function edition() {
+    if (filters.focus === "endgame")
+      return `124 079 персонажей · ${link(buildSource)}`;
+    if (filters.focus === "acts") return "Акты I–VI · Обновлено 21.12.2026";
+    return "Conquerors of Wraeclast · 21.12.2026";
   }
   const ownLevel = () =>
     !state.loadout?.example && L.settings(state.loadout)?.level;
@@ -240,7 +329,7 @@
   function rewards() {
     const level = ownLevel();
     if (!profile)
-      return `<span>Покажем, какие узлы брать по порядку и чем играть на вашем уровне.</span>
+      return `<span>${filters.focus === "acts" ? "Показан старт с 1-го уровня. Укажите свой уровень или выберите шаг в карточке." : "Покажем, какие узлы брать по порядку и чем играть на вашем уровне."}</span>
       ${level ? btn("btMine", e(classes[state.hero].name) + " · ур. " + level + " →", "", "bp-link") : ""}`;
     const auto = L.budget({ level: profile.level });
     const choice = (
@@ -276,6 +365,7 @@
     )
       return;
     profile = next;
+    previewLevel = false;
     const focus = document.activeElement.id;
     by("btRewards").innerHTML = rewards();
     if (["btBonus", "btAscPoints"].includes(focus))
@@ -294,9 +384,13 @@
   // A class or an explicitly chosen ascendancy should outweigh a small
   // difference in target levels. Break ties by the original editorial order.
   function hasMain(row) {
-    return row.gem.tier
-      ? L.unlock(row) <= profile.level
-      : L.route(row, profile).endgame;
+    if (L.unlock(row) > profile.level) return false;
+    if (row.gem.tier) return true;
+    const plan = L.route(row, profile);
+    const p = row.build.loadout;
+    return (
+      plan.endgame || plan.build.ids.includes(row.grants?.[p.skills[p.main].id])
+    );
   }
   function score(row) {
     const { hero, asc, loadout } = row.build;
@@ -312,6 +406,7 @@
       (own && asc === state.asc ? 500 : 0) +
       (active && active.id === loadout.skills[loadout.main].id ? 160 : 0) +
       Math.min(50, familiar) +
+      (profile.level < 65 && row.acts && !row.acts.prepared ? 60 : 0) +
       (available ? 125 : 0) -
       Math.abs(loadout.level - profile.level)
     );
@@ -325,7 +420,7 @@
           <div class="bt-titles"><h2>Топ билдов</h2><span>PoE 2 · 1.0</span></div>
           <div class="bt-controls">
             <label class="bt-search">${svg("search")}<input type="search" autocomplete="off" placeholder="Умение, предмет, класс, автор" aria-label="Поиск по билдам" id="btQuery" value="${e(filters.search)}"/></label>
-            ${control("stage", "Любой этап", ["Первые карты", "Эндгейм"])}
+            ${goalControl()}
             ${control(
               "style",
               "Любой стиль",
@@ -336,6 +431,7 @@
             <button type="button" data-act="btStars" title="Избранные билды" aria-label="Избранные билды" aria-pressed="${filters.stars}">${svg("star")}<span>Избранное</span></button>
           </div>
         </div>
+        ${collections()}
         <div class="bt-rail" aria-label="Класс персонажа">${rail()}</div>
       </div>
       ${levelBar()}
@@ -355,11 +451,34 @@
   }
   function entry(row) {
     const p = row.build.loadout;
+    const acts = filters.focus === "acts";
+    const badge =
+      filters.focus === "endgame"
+        ? roles[row.endgame.role]
+        : acts
+          ? startType(row)
+          : stage(p);
+    const milestone = acts && (!profile || previewLevel) ? L.unlock(row) : 0;
+    const label = milestone
+      ? milestone === 1
+        ? "Со старта"
+        : "С ур. " + milestone
+      : (profile ? "Цель · " : "Ур. ") + p.level;
+    const status =
+      !profile || previewLevel
+        ? badge
+        : row === recommended
+          ? "Подходит вам"
+          : filters.focus
+            ? badge
+            : hasMain(row)
+              ? "Умение доступно"
+              : "С заменой";
     return `<div class="bt-row">
       <button type="button" class="bt-pick" data-act="btPick" data-key="${row.id}" aria-pressed="${row === selected}">
         <span class="bt-gem">${icon(row.gem, "gem")}</span>
         <span class="bt-label"><b>${e(row.title)}</b><span>${e(row.heroName)} · ${e(row.ascName)}</span></span>
-        <span class="bt-level">${profile ? "Цель · " : "Ур. "}${p.level}<span class="${profile && row === recommended ? "bt-best" : ""}">${profile ? (row === recommended ? "Подходит вам" : hasMain(row) ? "Умение доступно" : "С заменой") : stage(p)}</span></span>
+        <span class="bt-level">${e(label)}<span class="${profile && row === recommended ? "bt-best" : ""}">${e(status)}</span></span>
       </button>${star(row)}</div>`;
   }
   const link = ([label, href]) =>
@@ -392,6 +511,87 @@
       ? "Выберите характеристику при взятии узла."
       : n.stats.join(" · ") || (n.isJewelSocket ? "Гнездо для самоцвета" : "");
   }
+  function shoppingList(row) {
+    if (!row.swaps) return "";
+    const swaps = Object.values(row.swaps)
+      .flat()
+      .sort(([a], [b]) => a - b);
+    const items = new Map();
+    for (const [level, , id] of swaps) {
+      const key = level + ":" + id;
+      if (!items.has(key))
+        items.set(key, { level, info: K.db().uniques[id], amount: 0 });
+      items.get(key).amount++;
+    }
+    return `<details class="bt-shopping">
+      <summary>Что подготовить · ${count(swaps.length, "предмет", "предмета", "предметов")}</summary>
+      <ul>${[...items.values()]
+        .map(
+          ({ level, info, amount }) =>
+            `<li><span>Ур. ${level}</span>${icon(info)}<div>${e(name(info))}${amount > 1 ? " × " + amount : ""}<small>${e(info.en)}</small></div></li>`,
+        )
+        .join("")}</ul>
+    </details>`;
+  }
+  function strategy(row) {
+    const target = row.target || row;
+    const { acts, endgame } = target;
+    if (!acts && !endgame) return "";
+    const leveling = row.progress && !row.progress.endgame;
+    const campaign =
+      acts &&
+      (filters.focus === "acts" ||
+        !endgame ||
+        (filters.focus !== "endgame" && leveling));
+    const heading = campaign
+      ? "Быстрые акты · " + startType(row)
+      : "Эндгейм · " + roles[endgame.role];
+    const plan = campaign ? acts : endgame;
+    const relatedId = campaign ? acts.next : endgame.from;
+    const related = relatedId && catalog.find((g) => g.id === relatedId);
+    const more = related
+      ? btn(
+          "btRelated",
+          (campaign ? "После актов · " : "С чего начать · ") +
+            e(related.title) +
+            " →",
+          (campaign ? "endgame:" : "acts:") + relatedId,
+          "bp-link",
+        )
+      : "";
+    const sample = plan.authorTime
+      ? `<div class="bt-sample"><b>${e(plan.authorTime)} на шесть актов</b> у автора исходного гайда ${link(row.refs[0])}. Ваше время может отличаться.</div>`
+      : plan.percent
+        ? `<div class="bt-sample"><b>${plan.percent}%</b> персонажей с восхождением «${e(row.ascName)}» используют «${e(name(K.gem(plan.skill)))}». ${link(buildSource)}</div>`
+        : "";
+    const p = row.build.loadout;
+    const current = leveling && L.stepAt(target, p.level);
+    const goal = target.build.loadout.level;
+    const checkpoints = (target.steps || [])
+      .map(
+        (step) =>
+          `<button type="button" data-act="btMilestone" data-key="${step.level}" aria-pressed="${step === current}" title="${e(name(K.gem(step.skills[0])))}">Ур. ${step.level}</button>`,
+      )
+      .join("");
+    const milestones =
+      checkpoints || leveling
+        ? `<div class="bt-milestones" role="group" aria-label="Этапы прокачки">${checkpoints}<button type="button" data-act="btFinal" aria-pressed="${!leveling}">Комплект · ${goal}</button></div>`
+        : "";
+    const tip = current
+      ? `<div class="bt-switch">
+      <b>${p.skills
+        .filter((s) => s.enabled)
+        .map((s) => e(name(K.gem(s.id))))
+        .join(" · ")}</b>
+      <p>${e(current.tip)}</p>
+    </div>`
+      : "";
+    return `<section class="bt-strategy">
+      <h3>${e(heading)}</h3>
+      <p>${e(plan.summary)}</p>
+      ${sample}${shoppingList(target)}${milestones}${tip}${more}
+    </section>`;
+  }
   function instruction(row) {
     const {
         cap,
@@ -414,13 +614,17 @@
     const change = hasGem
       ? ""
       : goal.gem.tier
-        ? "С " + when + "-го уровня ищите «" + name(goal.gem) + "»."
-        : "Переходите на «" + name(goal.gem) + "» вместе с целевым комплектом.";
+        ? "С " + when + "-го уровня переходите на «" + name(goal.gem) + "»."
+        : goal.grants?.[goal.build.loadout.skills[goal.build.loadout.main].id]
+          ? "Откройте «" + name(goal.gem) + "» в дереве восхождения."
+          : "Переходите на «" +
+            name(goal.gem) +
+            "» вместе с целевым комплектом.";
     return `<div class="bt-advice">
        <div class="bt-plan-title"><b>Прокачка · ур. ${cap.level}</b>
         ${btn("btTree", "На дереве ↗", row.id, "bp-outline")}</div>
        <div class="bt-budget"><span>Пассивные <b>${L.costOf(passive)} / ${points}</b></span><span>Восхождение <b>${L.costOf(ascIds)} / ${cap.ascend}</b></span></div>
-       <small>${cap.level - 1} за уровни + ${cap.bonus} за кампанию${extra ? " + " + extra + " за восхождение" : ""}. ${profile.bonus == null || profile.ascend == null ? "Авто оценивает награды. Укажите полученные очки вручную, если они отличаются." : "Награды заданы вручную."}</small>
+       <small>${cap.level - 1} за уровни + ${cap.bonus} за кампанию${extra ? " + " + extra + " за восхождение" : ""}. ${profile?.bonus == null || profile?.ascend == null ? "Авто оценивает награды. Укажите полученные очки вручную, если они отличаются." : "Награды заданы вручную."}${p.questSpirit ? " Учтено " + p.questSpirit + " духа за задания. Это можно изменить в редакторе." : ""}</small>
        <p><strong>${e(name(row.gem))}</strong> · ${e(name(gear))}. ${e(change)}</p>
        ${!endgame ? `<small>Пример для прокачки. ${missing ? "Для целевой сборки не хватает очков кампании или восхождения." : "Целевой комплект с ур. " + goal.build.loadout.level + "."}</small>` : ""}
        ${reserve ? `<p class="bt-warn">Оставьте ${count(reserve, "очко", "очка", "очков")} до перехода на целевую экипировку и восхождение. Пока пропустите ${later.map((id) => "«" + e(nodeLabel(id)) + "»").join(", ")}.</p>` : ""}
@@ -578,6 +782,7 @@
         ${star(row)}
       </div>
     </div>
+    ${strategy(row)}
     ${row.progress ? `${instruction(row)}<div class="bt-info bt-early">${treePreview(row)}</div>` : ""}
     <div id="btStats" aria-live="polite"></div>
     <div class="bt-info">
@@ -593,13 +798,13 @@
       <div class="bt-source">По материалам ${row.refs.map(link).join(" · ")}</div>
       ${popularity(row)}
       <details class="bt-notes"><summary>Как отобраны и рассчитаны билды</summary>
-        <p>Подборка для версии 1.0 от 18 декабря 2026 года по гайдам и публичным сборкам PoB. Учитывали популярность направлений на ${link(["ARPG Meta", "https://arpgmeta.com/poe-2-1-0-best-builds/"])} и рекомендации ${link(["Mobalytics", "https://mobalytics.gg/poe-2/tier-list"])}. Порядок в списке не означает место в рейтинге.</p>
-        <p>Доли восхождений взяты из первой десятки ${link(["poe.ninja", "https://poe.ninja/poe2/builds/conquerorsofwraeclast"])} по 123 810 персонажам торговой лиги Conquerors of Wraeclast. Для остальных доля неизвестна.</p>
+        <p>Обновлено 21 декабря 2026 года для версии 1.0. Для актов мы искали быстрые переходы между группами, ранний доступ к умениям и простую экипировку. Варианты с заранее купленными вещами отмечены отдельно. Время прохождения зависит от игрока.</p>
+        <p>Для эндгейма учитывали гайды, публичные сборки PoB и данные ${link(["poe.ninja", "https://poe.ninja/poe2/builds/conquerorsofwraeclast"])} в обзорах ${link(buildSource)}. На 20 декабря в выборке 124 079 персонажей обычной торговой лиги Conquerors of Wraeclast. Доля умения рассчитана внутри восхождения, доля восхождения — по всей выборке. Эти числа показывают популярность. Порядок рекомендаций учитывает также назначение и доступность сборки.</p>
         <p>Это адаптации для нашего каталога с одним комплектом оружия. Экипировка, очки, уровни, камни и иногда восхождения изменены. В каждом билде проверены дерево, требования и основная связка. «Первые карты» — до 82 уровня включительно.</p>
         ${
           row.progress
             ? `<p>В начале списка — сборки под ваш класс, восхождение и знакомые узлы, с доступным основным умением и близким уровнем цели. Для прокачки мы составили связные маршруты по деревьям гайдов. Экипировка и камни на промежуточных уровнях служат примером. Наличие камней, слотов и предметов зависит от прохождения.</p>
-          <p>Каждый уровень после первого даёт очко. До 24 очков дают задания ${link(["кампании", "https://guidesofexile.com/poe2/kampagne"])}. Ещё до 8 очков дают ${link(["испытания восхождения", "https://poe2db.tw/Ascendancy_class"])}. Автоматические значения приблизительные.</p>`
+          <p>Каждый уровень после первого даёт очко. До 24 очков дают задания ${link(["кампании", "https://guidesofexile.com/poe2/kampagne"])}. Ещё до 8 очков дают ${link(["испытания восхождения", "https://poe2db.tw/Ascendancy_class"])}. Очки и ${link(["дух за задания", "https://pathofexile2guides.wiki/mechanics/how-to-get-spirit/"])} по уровню оценены приблизительно.</p>`
             : ""
         }
         <p>Показан урон выбранного умения по обычной цели. Урон серий, приспешников и вторичных эффектов может отличаться. Неучтённые свойства PoB перечислены в редакторе.</p>
@@ -771,7 +976,8 @@
     const el = by("btPreview");
     el.hidden = !selected;
     selectedNode = undefined;
-    displayed = selected ? L.adapt(selected, profile) : null;
+    const config = profile || (filters.focus === "acts" ? { level: 1 } : null);
+    displayed = selected ? L.adapt(selected, config) : null;
     if (displayed?.progress && mappedGuide !== selected) {
       mapped = buildGraph(selected.build);
       mappedGuide = selected;
@@ -818,15 +1024,20 @@
       (row) =>
         (!filters.hero || filters.hero === row.build.hero) &&
         (!filters.style || filters.style === row.style) &&
-        (!filters.stage || filters.stage === stage(row.build.loadout)) &&
+        inFocus(row) &&
+        matchesStage(row) &&
         (!filters.stars || favorites.has(row.id)) &&
         terms.every((q) => row.search.includes(q)),
     );
-    if (profile) {
+    if (filters.focus)
+      rows.sort((a, b) => a[filters.focus].order - b[filters.focus].order);
+    // A checkpoint previews the current card. Only the player's own level
+    // should reorder the list and mark a build as a personal recommendation.
+    if (profile && !previewLevel) {
       const ranks = new Map(rows.map((r) => [r, score(r)]));
       rows.sort((a, b) => ranks.get(b) - ranks.get(a));
     }
-    recommended = rows[0];
+    recommended = profile && !previewLevel ? rows[0] : null;
     if (reset || !rows.includes(selected)) selected = rows[0];
     if (!selected) detail = false;
     const prompt =
@@ -841,10 +1052,12 @@
       total(filters.hero) +
       (profile ? " · Ур. " + profile.level : "");
     const resetBtn = form().querySelector('[data-act="btReset"]');
-    resetBtn.hidden = !Object.values(filters).some(Boolean);
+    resetBtn.hidden = !Object.entries(filters).some(
+      ([key, value]) => key !== "focus" && value,
+    );
     by("btList").innerHTML = rows.length
       ? rows.map(entry).join("")
-      : `<div class="bt-empty"><h3>${filters.stars && !favorites.size ? "В избранном пока пусто" : "Билды не найдены"}</h3><p>${prompt}</p>${btn("btReset", "Показать все билды")}</div>`;
+      : `<div class="bt-empty"><h3>${filters.stars && !favorites.size ? "В избранном пока пусто" : "Билды не найдены"}</h3><p>${prompt}</p>${btn("btReset", "Сбросить фильтры")}</div>`;
     form()
       .querySelectorAll('[data-act="btHero"]')
       .forEach((el) =>
@@ -876,9 +1089,71 @@
     detail = false;
     redraw(true);
   }
+  function resetFilters(hero = "") {
+    Object.assign(filters, {
+      hero,
+      style: "",
+      stage: "",
+      search: "",
+      stars: false,
+    });
+    by("btQuery").value = by("bt-stage").value = by("bt-style").value = "";
+  }
+  function previewAt(level) {
+    profile = level ? { level } : null;
+    previewLevel = !!level;
+    by("btLevel").value = level || "";
+    by("btRewards").innerHTML = rewards();
+  }
+  function focusOn(key) {
+    filters.focus = key;
+    filters.stage = "";
+    if (!total(filters.hero)) filters.hero = "";
+    if (previewLevel) previewAt(null);
+    else by("btRewards").innerHTML = rewards();
+    by("bt-stage").outerHTML = goalControl();
+    by("btEdition").innerHTML = edition();
+    form().querySelector(".bt-rail").innerHTML = rail();
+    form()
+      .querySelectorAll('[data-act="btFocus"]')
+      .forEach((el) => el.setAttribute("aria-pressed", el.dataset.key === key));
+  }
   function click(act, id) {
     const root = by("build");
     switch (act) {
+      case "btFocus":
+        if (filters.focus === id || !Object.hasOwn(goals, id)) return;
+        focusOn(id);
+        break;
+      case "btMilestone":
+      case "btFinal": {
+        const final = act === "btFinal";
+        const level = final ? selected.build.loadout.level : +id;
+        if (!final && !selected.steps?.some((s) => s.level === level)) return;
+        if (!detail) scroll = root.scrollTop;
+        detail = true;
+        previewAt(final && filters.focus !== "acts" ? null : level);
+        redraw();
+        if (compact.matches) root.scrollTop = 0;
+        by("btPreview")
+          .querySelector('.bt-milestones [aria-pressed="true"]')
+          ?.focus({ preventScroll: true });
+        return;
+      }
+      case "btRelated": {
+        const [mode, guide] = id.split(":");
+        const next = catalog.find((r) => r.id === guide && r[mode]);
+        if (!next) return;
+        resetFilters();
+        previewAt(null);
+        focusOn(mode);
+        selected = next;
+        detail = true;
+        scroll = root.scrollTop = 0;
+        redraw();
+        by("btPreview").focus({ preventScroll: true });
+        return;
+      }
       case "btJump": {
         const target = by(id);
         if (target.tagName === "DETAILS") target.open = true;
@@ -894,20 +1169,12 @@
       case "btMatch":
         return setLevel(true);
       case "btMine":
-        Object.assign(filters, {
-          hero: state.hero,
-          style: "",
-          stage: "",
-          search: "",
-          stars: false,
-        });
-        by("btQuery").value = by("bt-stage").value = by("bt-style").value = "";
+        resetFilters(state.hero);
+        if (!total(state.hero)) focusOn("");
         by("btLevel").value = ownLevel();
         return setLevel(true);
       case "btClearLevel":
-        profile = null;
-        by("btLevel").value = "";
-        by("btRewards").innerHTML = rewards();
+        previewAt(null);
         return redraw();
       case "btPick": {
         selected = catalog.find((r) => r.id === id);
@@ -965,20 +1232,13 @@
         form()
           .querySelector('[data-act="btCompare"]')
           .setAttribute("aria-pressed", compare);
-        if (profile && compare)
+        if (displayed.progress && compare)
           by("btStats").scrollIntoView({ block: "center" });
         return refresh();
       case "btLink":
         return copy();
       case "btReset":
-        Object.assign(filters, {
-          hero: "",
-          style: "",
-          stage: "",
-          search: "",
-          stars: false,
-        });
-        by("btQuery").value = by("bt-stage").value = by("bt-style").value = "";
+        resetFilters();
         break;
       default:
         return;

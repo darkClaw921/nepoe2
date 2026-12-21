@@ -44,7 +44,7 @@
   justify-content: space-between;
 }
 .bt-heading {
-  margin: 4px 0 17px;
+  margin: 4px 0 8px;
   flex-wrap: wrap;
 }
 .bt-titles {
@@ -107,6 +107,45 @@
   color: var(--gold);
   background: #342b21;
   border-color: #90754d;
+}
+.bt-collections,
+.bt-goals,
+.bt-milestones {
+  display: flex;
+  align-items: center;
+}
+.bt-collections {
+  justify-content: space-between;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--bp-stroke);
+}
+.bt-goals {
+  gap: clamp(10px, 2vw, 30px);
+}
+#build .bt-goals button {
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: #c5cbd9;
+  font-size: 15px;
+  padding: 9px 3px;
+  margin-bottom: -1px;
+  gap: 6px;
+}
+#build .bt-goals button:hover,
+#build .bt-goals button[aria-pressed="true"] {
+  color: var(--gold);
+  border-bottom-color: currentColor;
+}
+#btEdition {
+  color: var(--bp-soft);
+  font-size: 12px;
+}
+#build .bt-rail button:disabled {
+  opacity: 0.45;
+  cursor: default;
+  filter: grayscale(1);
 }
 #build .bt-rail {
   display: grid;
@@ -319,6 +358,107 @@
   scrollbar-color: #444854 transparent;
   border-color: #594832;
   background: #11151e;
+}
+.bt-strategy {
+  padding: 16px clamp(17px, 1.65vw, 26px);
+  border-block: 1px solid var(--bp-stroke);
+  background: #131924;
+}
+#build .bt-strategy h3 {
+  margin: 0;
+  font-size: 18px;
+}
+#build .bt-strategy p {
+  margin: 5px 0 0;
+  font-size: 14px;
+  color: #d0d6e2;
+}
+.bt-sample {
+  margin-top: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #b9c2d5;
+}
+.bt-sample b {
+  color: var(--bp-aqua);
+}
+.bt-sample a {
+  white-space: nowrap;
+}
+#build .bt-shopping {
+  margin-top: 7px;
+  border: 0;
+  padding: 0;
+}
+#build .bt-shopping summary {
+  color: var(--bp-light);
+  font-size: 13px;
+  padding-block: 3px;
+}
+.bt-shopping ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(225px, 100%), 1fr));
+  gap: 9px;
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 14px;
+}
+.bt-shopping li {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  gap: 7px;
+  color: #f4c997;
+}
+.bt-shopping span,
+#build .bt-shopping small {
+  display: block;
+  color: var(--bp-soft);
+  font-size: 12px;
+}
+.bt-shopping span {
+  min-width: 40px;
+}
+#build .bt-shopping .bp-icon {
+  width: 32px;
+  height: 32px;
+}
+.bt-milestones {
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+#build .bt-milestones button {
+  font-size: 13px;
+  padding: 5px 9px;
+  font-weight: 500;
+  color: #d7deec;
+  background-color: #0e131d;
+  border-color: #3c4457;
+  white-space: nowrap;
+}
+#build .bt-milestones button:hover,
+#build .bt-milestones [aria-pressed="true"] {
+  background: #3a2c1e;
+  color: #ffe1a8;
+  border-color: #bc9456;
+}
+.bt-switch {
+  margin-top: 11px;
+  border-left: 2px solid #6187a8;
+  padding-left: 11px;
+  font-size: 13px;
+  color: #acd9f9;
+}
+#build .bt-switch p {
+  margin-top: 3px;
+  font-size: 13px;
+}
+#build .bt-strategy .bp-link {
+  margin: 7px 0 -3px;
+  padding-inline: 0;
+  text-align: left;
+  white-space: normal;
 }
 .bt-cover,
 .bt-info {
@@ -678,6 +818,24 @@
   }
 }
 @media (max-width: 760px) {
+  #btEdition {
+    display: none;
+  }
+  .bt-goals {
+    width: 100%;
+    justify-content: space-between;
+    gap: 4px;
+  }
+  #build .bt-goals button {
+    padding-inline: 0;
+    font-size: clamp(11.5px, 3.5vw, 14px);
+  }
+  .bt-strategy {
+    padding: 14px;
+  }
+  #build .bt-milestones button {
+    padding-inline: 8px;
+  }
   #build .bp-top .bp-tabs > button {
     font-size: clamp(13px, 3.52vw, 16px);
     padding-inline: 4px;
@@ -790,6 +948,9 @@
   }
 }
 @media (max-width: 480px) {
+  .bt-goals svg {
+    display: none;
+  }
   #build .bp-top .bp-tabs > button {
     padding-inline: 3px;
   }

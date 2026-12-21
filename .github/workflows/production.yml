@@ -34,6 +34,7 @@ jobs:
           python3 test_build.py
           python3 test_top.py
           python3 test_level.py
+          python3 test_picks.py
   deploy:
     needs: check
     if: github.repository == 'darkClaw921/nepoe2' && github.ref == 'refs/heads/master'

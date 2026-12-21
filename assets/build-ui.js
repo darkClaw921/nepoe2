@@ -302,6 +302,7 @@
    <div class="bp-card bp-pad"><div class="bp-title"><h2>Персонаж</h2></div>
      ${select("cfg:resistancePenalty", "Штраф к сопротивлениям стихий", Object.fromEntries([0, -10, -20, -30, -40, -50, -60].map((n) => [n, n + "%"])), opts.resistancePenalty)}
      ${toggle("quests", "Бонусы кампании по умолчанию в PoB", p.quests)}
+     ${p.quests ? "" : select("questSpirit", "Дух за задания", { 0: "Без наград", 30: "+30", 40: "+40", 60: "+60", 70: "+70", 100: "+100" }, p.questSpirit || 0)}
      <h3>Условия и заряды</h3>
      ${flags(Object.keys(K.flags).filter((k) => !k.startsWith("conditionEnemy")))}
      ${nums(["multiplierRage", "multiplierNearbyEnemies", "multiplierCombo"])}

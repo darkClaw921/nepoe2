@@ -463,11 +463,20 @@
           });
         }
         await Promise.all([BuildImport.load(), fileEngine]);
-        for (const key of ["items", "gems"])
+        for (const key of ["items", "gems"]) {
+          let url = asset("build-" + key);
+          // The standalone sprite sheets exceed the size limit of CSS
+          // custom properties. Keep one short URL per sheet for this page.
+          if (url.startsWith("data:image/webp;base64,")) {
+            const bytes = atob(url.slice(url.indexOf(",") + 1));
+            const data = Uint8Array.from(bytes, (ch) => ch.charCodeAt(0));
+            url = URL.createObjectURL(new Blob([data], { type: "image/webp" }));
+          }
           document.documentElement.style.setProperty(
             "--bp-" + key,
-            'url("' + asset("build-" + key) + '")',
+            'url("' + url + '")',
           );
+        }
         available = true;
       }
       treeChanged();
@@ -622,6 +631,7 @@
         return update((next) => {
           next.config = K.blank().config;
           next.quests = false;
+          delete next.questSpirit;
         });
     }
     if (view !== "craft") return;
@@ -678,6 +688,7 @@
     }
     update((next, g) => {
       if (k === "level" || k === "quests") next[k] = value;
+      if (k === "questSpirit") next.questSpirit = +value;
       if (k === "gemLevel") g.level = value;
       if (k === "gemQuality") g.quality = value;
       if (k === "set") {

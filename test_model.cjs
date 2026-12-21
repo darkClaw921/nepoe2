@@ -159,6 +159,18 @@ assert(Object.keys(D.gems).length > 1000 && Object.keys(D.mods).length > 4000);
   }
   const run = await require("./assets/pob-engine.js")();
   const tree = { hero: 2, asc: "", ids: [], attrs: {} };
+  const sample = K.sanitize({ ...K.starter(2), quests: false });
+  const initial = run(K.request(sample, tree)).stats.Spirit;
+  for (const questSpirit of [0, 30, 40, 60, 70, 100, 50, -1, 130]) {
+    const kit = K.sanitize({ ...sample, questSpirit });
+    const valid = [30, 40, 60, 70, 100].includes(questSpirit);
+    const before = structuredClone(kit.config);
+    const result = run(K.request(kit, tree));
+    // PoB reports 1 as the minimum even on a character with no spirit sources.
+    assert.equal(result.stats.Spirit, valid ? questSpirit : initial);
+    assert.deepEqual(kit.config, before);
+    assert(!K.sanitize({ ...kit, quests: true }).questSpirit);
+  }
   for (const hero of Object.keys(K.examples)) {
     const p = K.starter(hero);
     const out = run(K.request(p, { ...tree, hero }));

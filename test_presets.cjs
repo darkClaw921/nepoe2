@@ -28,7 +28,60 @@ const slots = [
   "Ring 2",
   "Belt",
 ];
+function collections() {
+  const catalog = new Map(BUILD_GUIDES.map((row) => [row.id, row]));
+  for (const name of ["acts", "endgame"]) {
+    const picks = BUILD_GUIDES.filter((r) => r[name]).sort(
+      (a, b) => a[name].order - b[name].order,
+    );
+    assert.deepEqual(
+      new Set(picks.map((row) => row.build.hero)),
+      new Set(classes.keys()),
+      name,
+    );
+    picks.forEach((row, index) => {
+      const meta = row[name];
+      assert.equal(meta.order, index + 1, row.id);
+      assert(meta.summary, row.id);
+      const link = meta.next || meta.from;
+      if (link) {
+        const related = catalog.get(link);
+        assert(related?.[name === "acts" ? "endgame" : "acts"], link);
+        assert.equal(related.build.hero, row.build.hero, link);
+      }
+      if (name === "acts") {
+        assert(row.steps?.length > 1, row.id);
+        if (meta.prepared) assert(row.swaps, row.id);
+      } else {
+        assert(["maps", "boss", "both"].includes(meta.role), row.id);
+        if (meta.skill || meta.percent) {
+          assert(meta.percent > 0 && meta.percent <= 100);
+          assert(
+            row.build.loadout.skills.some((s) => s.id === meta.skill),
+            row.id,
+          );
+        }
+      }
+    });
+  }
+  for (const row of BUILD_GUIDES.filter((r) => r.steps)) {
+    assert.equal(row.steps[0].level, 1, row.id);
+    let previous = 0;
+    for (const { level, tip, skills } of row.steps) {
+      assert(
+        Number.isInteger(level) &&
+          level > previous &&
+          level < row.build.loadout.level,
+        row.id,
+      );
+      assert(tip && skills.length && skills.every((id) => K.gem(id)), row.id);
+      assert.equal(new Set(skills).size, skills.length);
+      previous = level;
+    }
+  }
+}
 async function validate() {
+  collections();
   const run = await require("./assets/pob-engine.js")();
   for (const row of BUILD_GUIDES) {
     try {

@@ -60,7 +60,7 @@ def check(browser, url, offline=False):
         if not offline:
             assert page.url == url + "?tab=top"
         total = page.locator(".bt-pick").count()
-        assert total >= 40
+        assert total >= 52
         for hero in page.evaluate("Object.keys(classes)"):
             click("btHero", hero)
             assert page.locator(".bt-pick").count() >= 4
@@ -206,7 +206,8 @@ def check(browser, url, offline=False):
         click("view", "top")
         click("btReset")
         click("btPick", "cyclone")
-        assert "22,18%" in page.inner_text(".bt-popularity")
+        assert "23,4%" in page.inner_text(".bt-popularity")
+        assert "9SKY" in page.inner_text(".bt-popularity")
         page.click("#btTreePreview summary")
         click("btTree")
         click("confirm")

@@ -165,6 +165,42 @@ async function check() {
         assert(kit.gear["Weapon 1"]);
         const main = kit.skills[kit.main];
         assert(main?.enabled);
+        if (row.steps && !p.endgame) {
+          const step = L.stepAt(row, level);
+          const withoutBooks = L.adapt(row, { level, bonus: 0 }).build.loadout;
+          assert.deepEqual(
+            withoutBooks.skills.map((g) => g.id),
+            step.skills,
+            "Missing a skill without campaign points",
+          );
+          assert.deepEqual(
+            kit.skills.map((g) => g.id),
+            step.skills,
+          );
+          assert.equal(main.id, step.skills[0]);
+          for (const [slot, changes] of Object.entries(row.swaps || {})) {
+            const swap = changes.find(
+              ([start, stop]) => level >= start && level < stop,
+            );
+            if (swap) {
+              assert.equal(kit.gear[slot]?.unique, swap[2], slot);
+              assert.equal(withoutBooks.gear[slot]?.unique, swap[2], slot);
+            }
+          }
+          if (row.id === "gas-arrow") {
+            assert.equal(main.id, level < 50 ? "LightningArrow" : "GasArrow");
+            if (level >= 50) assert.equal(main.set, 3);
+          }
+          if (row.id === "wild-pack" && level === 22) {
+            const beforeTrial = L.adapt(row, { level, ascend: 0 }).build
+              .loadout;
+            assert(!beforeTrial.skills.some((s) => s.id === "WildProtector"));
+            assert.equal(
+              beforeTrial.skills[beforeTrial.main].id,
+              "LightningSpear",
+            );
+          }
+        }
         if (level >= L.unlock(row))
           assert.equal(
             main.id,
@@ -189,7 +225,12 @@ async function check() {
             for (const ascend of [0, 2, 4, 6, 8])
               connected(L.route(row, { level, bonus, ascend }));
         }
-        if (run && (all || [1, 35, 65, 90].includes(level))) {
+        const checkpoint =
+          row.steps &&
+          !p.endgame &&
+          (L.stepAt(row, level).level === level ||
+            [4, 10, 20, 32, 38, 54, 55, 66, 75].includes(level));
+        if (run && (all || checkpoint || [1, 35, 65, 90].includes(level))) {
           const r = run(K.request(kit, b));
           assert(
             !r.disabled &&
@@ -203,6 +244,24 @@ async function check() {
             assert(r.stats[stat] >= (r.stats["Req" + stat] || 0), stat);
           for (const stat of ["Mana", "Life", "Spirit"])
             assert(r.stats[stat + "Unreserved"] >= 0, stat);
+          if (checkpoint) {
+            for (const [i, gem] of kit.skills.entries()) {
+              if (i === kit.main) continue;
+              const secondary = run(K.request({ ...kit, main: i }, b));
+              assert(
+                !secondary.disabled &&
+                  !secondary.missingMain &&
+                  !secondary.reason,
+                gem.id,
+              );
+              assert.equal(
+                secondary.linked.length,
+                gem.supports.length,
+                gem.id,
+              );
+              assert(secondary.linked.every(Boolean), gem.id);
+            }
+          }
           calculated++;
         }
       } catch (error) {

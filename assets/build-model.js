@@ -588,6 +588,16 @@
     return plan;
   }
   function request(plan, tree) {
+    const config = { ...plan.config };
+    // The pinned PoB build still names the third +40 reward after the interlude.
+    // Use its existing quest modifiers, without enabling all campaign bonuses.
+    if (!plan.quests && plan.questSpirit) {
+      const third = [40, 70, 100].includes(plan.questSpirit);
+      const firstTwo = plan.questSpirit - (third ? 40 : 0);
+      if (firstTwo >= 30) config["questAct 1FreythornKing In The Mists"] = true;
+      if (firstTwo >= 60) config["questAct 3Azak BogIgnagduk"] = true;
+      if (third) config["questInterlude 3Kriar VillageLythara"] = true;
+    }
     const order = plan.skills
       .map((g, i) => ({ g, i }))
       .filter(({ g }) => g.enabled);
@@ -599,7 +609,7 @@
       ids: tree.ids.map(Number),
       attrs: tree.attrs,
       level: plan.level,
-      config: plan.config,
+      config,
       quests: plan.quests,
       gear: Object.entries(plan.gear)
         .filter(([slot]) => activeSlot(plan, slot, tree.ids))
@@ -670,6 +680,8 @@
     if (!raw || typeof raw !== "object") return plan;
     plan.level = int(raw.level, 1, 100, 20);
     plan.quests = !!raw.quests;
+    if (!plan.quests && [30, 40, 60, 70, 100].includes(+raw.questSpirit))
+      plan.questSpirit = +raw.questSpirit;
     plan.example = !!raw.example;
     const opts = raw.config || {};
     plan.config.enemyIsBoss = has(bosses, opts.enemyIsBoss)
