@@ -306,6 +306,12 @@
      <h3>Условия и заряды</h3>
      ${flags(Object.keys(K.flags).filter((k) => !k.startsWith("conditionEnemy")))}
      ${nums(["multiplierRage", "multiplierNearbyEnemies", "multiplierCombo"])}
+     ${
+       K.purpleFlames(p, state) != null
+         ? `${field("cfg:purpleFlameStacks", "Фиолетовые огни Чаюлы", opts.purpleFlameStacks, ...K.numericConfig.purpleFlameStacks, "0")}
+          <p>Укажите от 0 до 10 собранных огней. С «Осознанными снами» для фиолетовых огней используется «Выбор силы».</p>`
+         : ""
+     }
      <p>Заряды, ослабления и счётчики влияют на результат, когда выбранное умение, дерево или предметы их используют.</p>
      ${btn("resetConfig", "Сбросить условия боя")}
    </div>`;

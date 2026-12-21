@@ -165,6 +165,15 @@ function buildGraph(state) {
       id,
       links: [],
     });
+    // Applying just the passive route keeps the player's own combat settings.
+    if (
+      id === "52395" &&
+      (state.progression?.guide === "chayula-ice-shot" ||
+        state.loadout?.config?.purpleFlameStacks != null)
+    ) {
+      a.name += " · Выбор силы";
+      a.stats = [...a.stats, "Все создаваемые вами огни Чаюлы — фиолетовые"];
+    }
     if (n.classStartIndex?.includes(+state.hero)) {
       start = a;
       a.name = c.name;

@@ -117,6 +117,51 @@ function connected(route) {
   assert.equal(!!b.asc, !!cap.ascend);
 }
 
+function checkBowMonk(row, b, level) {
+  const chayula = row.id === "chayula-ice-shot";
+  const p = b.loadout;
+  assert.equal(b.hero, "10");
+  assert.equal(b.asc, level < 22 ? "" : chayula ? "Monk3" : "Monk1");
+  assert.equal(K.base(p.gear["Weapon 1"]).type, "Bow");
+  assert.equal(K.base(p.gear["Weapon 2"]).type, "Quiver");
+  const main = p.skills[p.main];
+  assert.equal(main.id, level < 15 ? "LightningArrow" : "IceShot");
+  const links = main.supports.map((s) => s.id);
+  for (const skill of p.skills) {
+    const families = skill.supports.map((s) => K.gem(s.id).family);
+    assert.equal(new Set(families).size, families.length, skill.id);
+  }
+  if (level >= 15) {
+    assert(links.length >= 2);
+    assert(!links.includes("AddedLightningDamageSupport"));
+    for (const id of ["Barrage", "HeraldOfIce"])
+      assert(
+        p.skills.some((g) => g.id === id),
+        id,
+      );
+  }
+  if (level >= 41) assert(p.skills.some((g) => g.id === "TornadoShot"));
+  if (level >= 65) assert.match(p.gear.Helmet.base, /^FourHelmetInt/);
+  if (level >= 77) assert.equal(p.gear["Weapon 1"].base, "FourBow8Endgame");
+  if (chayula && level >= 22) {
+    assert(links.includes("EmbitterSupport"));
+    assert(p.skills.some((g) => g.id === "Snipe"));
+    assert.equal(K.purpleFlames(p, b), 3);
+    if (level === 22 || level === 90) {
+      const before = L.adapt(row, { level, ascend: 0 }).build;
+      assert(!before.loadout.skills.some((g) => g.id === "IntoTheBreach"));
+      assert.equal(K.purpleFlames(before.loadout, before), null);
+    }
+  } else assert.equal(K.purpleFlames(p, b), null);
+  if (!chayula) {
+    assert.equal(links.includes("GarukhansResolveSupport"), level >= 96);
+    if (level >= 96) {
+      assert(links.includes("RakiatasFlowSupport"));
+      assert.equal(p.gear["Weapon 2"].unique, "Cadiros_Gambit");
+    }
+  }
+}
+
 async function check() {
   const all = process.argv.includes("--full");
   const run =
@@ -137,6 +182,8 @@ async function check() {
       try {
         const { build: b, progress: p } = L.adapt(row, { level });
         connected(p);
+        if (["chayula-ice-shot", "martial-ice-shot"].includes(row.id))
+          checkBowMonk(row, b, level);
         assert.equal(b.progression.level, level);
         assert.equal(b.progression.guide, row.id);
         assert.deepEqual(

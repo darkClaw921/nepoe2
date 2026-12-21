@@ -58,7 +58,8 @@ def check(browser, url, offline=False):
         draft = page.evaluate("localStorage.getItem('poe-draft')")
         assert snapshot()[:3] == ["frost-rush", 1, "FragmentationRounds"]
         assert page.input_value("#btLevel") == ""
-        assert len(ids()) == 12
+        assert len(ids()) == 13
+        assert "chayula-ice-shot" in ids() and "martial-ice-shot" not in ids()
         assert "4 часа" in page.inner_text(".bt-sample")
         page.click(".bt-shopping summary")
         assert "Чёрное сердце × 2" in page.inner_text(".bt-shopping")
@@ -77,7 +78,7 @@ def check(browser, url, offline=False):
         assert ids() == ["frost-rush"]
         click("Reset")
         page.select_option("#bt-stage", "С нуля")
-        assert len(ids()) == 11 and "frost-rush" not in ids()
+        assert len(ids()) == 12 and "frost-rush" not in ids()
         click("Hero", "2")
         click("Pick", "ice-shot-start")
         click("Milestone", 6)
@@ -98,7 +99,7 @@ def check(browser, url, offline=False):
         assert snapshot()[:3] == ["ice-shot", 100, "IceShot"]
         assert "76%" in page.inner_text(".bt-sample")
         assert "124 079" in page.inner_text("#btEdition")
-        assert len(ids()) == 16
+        assert len(ids()) == 18
         page.select_option("#bt-stage", "Боссы")
         assert "decay-blades" in ids() and "gas-arrow" not in ids()
         page.select_option("#bt-stage", "Карты")
@@ -161,7 +162,76 @@ def check(browser, url, offline=False):
         page.wait_for_selector(".bt-strategy")
         assert snapshot()[:3] == ["gas-arrow", 50, "GasArrow"]
         click("Focus", "")
-        assert len(ids()) >= 54
+        assert len(ids()) >= 56
+        page.goto(url + "?tab=top&class=monk&focus=endgame")
+        page.wait_for_selector(".bt-pick")
+        saved = page.evaluate("localStorage.getItem('poe-draft')")
+        page.fill("#btQuery", "монах через стрелы")
+        assert ids() == ["chayula-ice-shot", "martial-ice-shot"]
+        click("Pick", "martial-ice-shot")
+        assert snapshot()[:3] == ["martial-ice-shot", 96, "IceShot"]
+        assert "Решимость Гарухан" in page.inner_text(".bt-supports")
+        assert "Гамбит Кадиро" in page.text_content("#btGear")
+        click("Milestone", 65)
+        assert "Решимость Гарухан" not in page.inner_text(".bt-supports")
+        assert "Призрачный танец" in page.inner_text(".bt-switch")
+        stats()
+        fit(320)
+        fit(1440)
+        page.goto(url + "?tab=top&build=chayula-ice-shot&focus=acts&level=14")
+        page.wait_for_selector(".bt-strategy")
+        assert snapshot()[:3] == ["chayula-ice-shot", 14, "LightningArrow"]
+        click("Milestone", 15)
+        assert snapshot()[:3] == ["chayula-ice-shot", 15, "IceShot"]
+        assert "Очередь" in page.inner_text(".bt-switch")
+        click("Milestone", 41)
+        assert "Охлаждение" in page.inner_text(".bt-supports")
+        assert "Выбор силы" in page.text_content("#btSteps")
+        stats()
+        assert "3 огня Чаюлы" in page.inner_text("#btStats")
+        page.select_option("#btAscPoints", "0")
+        assert "Проход в Разлом" not in page.inner_text(".bt-switch b")
+        stats()
+        assert "огня Чаюлы" not in page.inner_text("#btStats")
+        assert page.evaluate("localStorage.getItem('poe-draft')") == saved
+        page.goto(url + "?tab=top&build=chayula-ice-shot&level=90")
+        page.wait_for_selector(".bt-cover")
+        page.click("#btSteps > summary")
+        click("Step", "52395")
+        click("Tree")
+        page.locator('button[data-act="confirm"]').click()
+        page.wait_for_selector("#treeRoute")
+        assert "Выбор силы" in page.inner_text("#routeName")
+        page.click("#buildTab")
+        page.wait_for_selector("#bpDps", timeout=90000)
+        full = float(page.get_attribute("#bpDps", "data-value"))
+        page.click('button[data-act="view"][data-key="config"]')
+        flames = page.locator('input[data-field="cfg:purpleFlameStacks"]')
+        assert flames.input_value() == "3"
+        flames.fill("0")
+        flames.blur()
+        page.wait_for_function(
+            """original => {
+              const dps = Number(document.querySelector('#bpDps')?.dataset.value);
+              return dps > 0 && dps < original && state.loadout.config.purpleFlameStacks === 0;
+            }""",
+            arg=full,
+        )
+        fit(320)
+        flames.fill("")
+        flames.blur()
+        page.wait_for_function("state.loadout.config.purpleFlameStacks == null")
+        gear = page.evaluate("JSON.stringify(state.loadout.gear)")
+        fit(1440)
+        page.goto(url + "?tab=top&build=chayula-ice-shot&level=65")
+        page.click("#btSteps > summary")
+        click("Step", "52395")
+        click("TreeOnly")
+        page.locator('button[data-act="confirm"]').click()
+        page.wait_for_selector("#treeRoute")
+        assert "Выбор силы" in page.inner_text("#routeName")
+        assert page.evaluate("state.loadout.config.purpleFlameStacks == null")
+        assert page.evaluate("JSON.stringify(state.loadout.gear)") == gear
         assert not errors, errors
         assert not external, external[:3]
         print("Campaign, endgame, swaps, rewards, links and mobile OK", url)

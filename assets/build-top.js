@@ -120,6 +120,7 @@
     const gem = K.gem(p.skills[p.main].id);
     const searchable = [
       row.title,
+      row.keywords,
       row.style,
       row.element,
       row.id,
@@ -132,6 +133,7 @@
       row.endgame && "эндгейм " + roles[row.endgame.role],
       ...(row.steps || [])
         .flatMap((s) => s.skills)
+        .concat(Object.values(row.levelSupports || {}).flat())
         .flatMap((id) => {
           const g = K.gem(id);
           return [g.ru, g.en];
@@ -935,8 +937,16 @@
       ["EnergyShield", "Энерг. щит"],
       ["Mana", "Мана"],
     ];
-    const skill = (g, r) =>
-      e(name(K.gem(g.skills[g.main]?.id))) + (r.minion ? " · приспешник" : "");
+    const skill = (g, r, tree) => {
+      const flames = K.purpleFlames(g, tree);
+      return (
+        e(name(K.gem(g.skills[g.main]?.id))) +
+        (r.minion ? " · приспешник" : "") +
+        (flames
+          ? " · " + count(flames, "огонь", "огня", "огней") + " Чаюлы"
+          : "")
+      );
+    };
     const baseline = compare && base ? BuildResults.data(plan, base) : null;
     const delta = (k) => {
       if (!baseline) return "";
@@ -952,7 +962,7 @@
       `<div class="bt-stats-line">${fields.map(([k, l]) => `<span><b>${s[k] == null ? "—" : fmt(s[k], k === "CombinedDPS" ? 1 : 0)}</b>${l}${s === a ? delta(k) : ""}</span>`).join("")}</div><div class="bt-target">${tag}</div>`;
     const ignored = result.warnings.filter((w) => w.startsWith("mod:"));
     box.innerHTML =
-      line(a, skill(p, result) + " · обычный враг") +
+      line(a, skill(p, result, displayed.build) + " · обычный враг") +
       (ignored.length
         ? `<details class="bt-ignored"><summary>PoB не учитывает ${count(ignored.length, "свойство", "свойства", "свойств")}</summary>${ignored
             .map((w) => {
@@ -965,7 +975,7 @@
         ? baseline
           ? line(
               baseline,
-              `${plan.example ? "Пример из редактора" : "Ваша сборка"} · ${skill(plan, base) || "без умения"} · ур. ${plan.level} · ${e(K.bosses[plan.config.enemyIsBoss])}`,
+              `${plan.example ? "Пример из редактора" : "Ваша сборка"} · ${skill(plan, base, state) || "без умения"} · ур. ${plan.level} · ${e(K.bosses[plan.config.enemyIsBoss])}`,
             ) +
             "<small>Разница показана относительно сборки в редакторе. У каждой сборки свои условия боя. Урон зависит от числа попаданий и активных эффектов.</small>"
           : pending

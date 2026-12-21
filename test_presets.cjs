@@ -66,6 +66,16 @@ function collections() {
   }
   for (const row of BUILD_GUIDES.filter((r) => r.steps)) {
     assert.equal(row.steps[0].level, 1, row.id);
+    for (const [skill, supports] of Object.entries(row.levelSupports || {})) {
+      assert(
+        row.steps.some((s) => s.skills.includes(skill)),
+        skill,
+      );
+      for (const id of supports) {
+        assert.equal(K.gem(id)?.type, "Support", id);
+        assert(K.gem(id).tier, id);
+      }
+    }
     let previous = 0;
     for (const { level, tip, skills } of row.steps) {
       assert(
@@ -79,6 +89,23 @@ function collections() {
       previous = level;
     }
   }
+}
+function checkFlames(run, build, plan, damage) {
+  const dps = (stacks, enabled = true) => {
+    const p = structuredClone(plan);
+    p.config.purpleFlameStacks = stacks;
+    p.skills.find((s) => s.id === "IntoTheBreach").enabled = enabled;
+    return run(K.request(K.sanitize(p), build)).stats.CombinedDPS;
+  };
+  assert.equal(plan.config.purpleFlameStacks, 3);
+  const baseline = dps(0);
+  const full = dps(10);
+  assert(baseline < damage && damage < full);
+  assert.equal(dps(30), full);
+  assert.equal(dps(3, false), baseline);
+  assert.equal(dps(undefined), baseline);
+  // Reuse of the Lua spec must not leak the previous variant or lose stacks.
+  assert.equal(dps(3), damage);
 }
 async function validate() {
   collections();
@@ -141,6 +168,7 @@ async function validate() {
       assert(r.linked.every(Boolean), JSON.stringify(r.linked));
       const damage = (r.minion || r.stats).CombinedDPS;
       assert(Number.isFinite(damage) && damage > 0);
+      if (row.id === "chayula-ice-shot") checkFlames(run, b, p, damage);
       for (const key of ["Str", "Dex", "Int"])
         assert(r.stats[key] >= (r.stats["Req" + key] || 0), key);
       for (const key of ["Life", "Spirit", "Mana"])

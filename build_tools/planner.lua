@@ -39,21 +39,26 @@ local defaults = {}
 for name,value in pairs(config.input) do defaults[name] = value end
 local attributes = {"Strength","Dexterity","Intelligence"}
 local function importTree(input, warnings)
-    -- The same spec is reused between requests. Clear the overrides created
-    -- for the previous character before building a new allocation.
+    -- The same spec is reused between requests. Clear attribute and variant
+    -- overrides before importing the next character.
     for id in pairs(build.spec.hashOverrides) do
         local raw=build.spec.tree.nodes[id]
-        if raw and raw.isAttribute and build.spec.nodes[id] then
+        if raw and (raw.isAttribute or raw.isMultipleChoiceVariant) and build.spec.nodes[id] then
             build.spec:ReplaceNode(build.spec.nodes[id],raw)
         end
     end
     local asc = build.spec.tree.internalAscendNameMap[input.asc]
     if input.asc and input.asc ~= "" and not asc then warnings[#warnings+1] = "asc" end
-    local nodes = {}
+    local nodes, variants = {}, {}
     for _,id in ipairs(input.ids) do
         if build.spec.nodes[id] then nodes[#nodes+1]=id else warnings[#warnings+1]="node:"..id end
+        -- Without an explicit variant PoB merges the three mutually exclusive
+        -- flame colours of Lucid Dreaming, suppressing the purple flame buff.
+        if id == 52395 and (input.config.purpleFlameStacks or 0) > 0 then
+            variants[id] = {variantEffectId=664} -- Choice of Power
+        end
     end
-    build.spec:ImportFromNodeList(nil,input.hero,asc and asc.ascendClassId or 0,0,nodes,{},{},{})
+    build.spec:ImportFromNodeList(nil,input.hero,asc and asc.ascendClassId or 0,0,nodes,{},variants,{})
     for id, choice in pairs(input.attrs) do
         local n = tonumber(id)
         if build.spec.allocNodes[n] and attributes[choice+1] then

@@ -587,6 +587,14 @@
     plan.example = true;
     return plan;
   }
+  function purpleFlames(plan, tree) {
+    if (
+      tree.ids.some((id) => +id === 50098) &&
+      plan.skills.some((g) => g.enabled && g.id === "IntoTheBreach")
+    )
+      return plan.config.purpleFlameStacks ?? 0;
+    return null;
+  }
   function request(plan, tree) {
     const config = { ...plan.config };
     // The pinned PoB build still names the third +40 reward after the interlude.
@@ -601,6 +609,9 @@
     const order = plan.skills
       .map((g, i) => ({ g, i }))
       .filter(({ g }) => g.enabled);
+    // PoB assumes ten flames by default, even if the granted skill was
+    // removed from the loadout. Only count flames the player specified.
+    config.purpleFlameStacks = purpleFlames(plan, tree) ?? 0;
     const selected = order.findIndex(({ i }) => i === plan.main);
     const key = (id) => "Metadata/Items/Gems/SkillGem" + id;
     return {
@@ -654,6 +665,7 @@
     multiplierNearbyEnemies: [0, 100],
     multiplierCombo: [0, 100],
     multiplierWitheredStackCount: [0, 100],
+    purpleFlameStacks: [0, 10],
   };
   const flags = {
     conditionEnemyShocked: "Шок",
@@ -842,6 +854,7 @@
     rawItem,
     skill,
     grantKind,
+    purpleFlames,
     blank,
     starter,
     request,

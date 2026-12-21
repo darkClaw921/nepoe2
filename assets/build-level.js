@@ -384,6 +384,13 @@
     const goal = BuildKit.gem(main.id),
       primary = attribute(BuildKit.gem(start));
     const step = stepAt(row, level);
+    // The bow Monk changes elements during the campaign. Keep the attribute
+    // rolls needed to equip the bow, then look for flat cold on attacks.
+    const coldBow = build.hero === "10" && step?.skills[0] === "IceShot";
+    const flatCold = coldBow ? [/Cold damage to Attacks$/] : [];
+    const bowMaps = coldBow && level >= 65;
+    const extraSpirit =
+      bowMaps && step.skills.includes("GhostDance") ? [/ to Spirit$/] : [];
     const prepared = {};
     for (const [slot, changes] of Object.entries(row.swaps || {})) {
       const change = changes.find(
@@ -419,14 +426,24 @@
             stats[i] += m.values[0] || 0;
       }
     };
-    const secondary = BuildKit.gem(start).stat.findIndex(
-      (weight, i) => weight > 0 && i !== primary,
-    );
+    const secondary = bowMaps
+      ? 2
+      : BuildKit.gem(start).stat.findIndex(
+          (weight, i) => weight > 0 && i !== primary,
+        );
     if (level >= 5 || prepared["Ring 1"])
-      add("Ring 1", "FourRing1", [attributes[primary], life, all, fire, mana]);
+      add("Ring 1", "FourRing1", [
+        attributes[primary],
+        ...flatCold,
+        life,
+        all,
+        fire,
+        mana,
+      ]);
     if (level >= 10 || prepared["Ring 2"])
       add("Ring 2", "FourRing1", [
         attributes[secondary === -1 ? primary : secondary],
+        ...flatCold,
         life,
         all,
         cold,
@@ -456,42 +473,80 @@
         ? [shield, / to maximum Energy Shield$/]
         : [/increased Armour$/, /increased Evasion Rating$/];
     for (const [slot, type, mods] of [
-      ["Body Armour", "Body", [life, fire, ...armor, lightning, cold]],
+      [
+        "Body Armour",
+        "Body",
+        [life, fire, ...armor, ...extraSpirit, lightning, cold],
+      ],
       ["Helmet", "Helmet", [life, cold, lightning, ...armor, fire]],
       [
         "Gloves",
         "Gloves",
-        [life, lightning, spellcaster ? cast : speed, fire, ...armor],
+        [
+          ...flatCold,
+          life,
+          lightning,
+          spellcaster ? cast : speed,
+          fire,
+          ...armor,
+        ],
       ],
       ["Boots", "Boots", [movement, life, cold, fire, lightning]],
     ]) {
       if (level < 4 && slot !== "Body Armour" && !prepared[slot]) continue;
-      if (slot === "Body Armour" && build.ids.includes("9988"))
+      if (
+        bowMaps &&
+        target.gear[slot]?.base.startsWith("Four" + type + "Int")
+      ) {
+        // Subterfuge Mask scales off the helmet's energy shield. Keep the
+        // evasion chest for Spectral Ward and use affordable ES bases.
+        add(slot, baseFor(slot, level, stats, "Four" + type + "Int"), [
+          movement,
+          life,
+          shield,
+          / to maximum Energy Shield$/,
+          cold,
+          lightning,
+        ]);
+      } else if (slot === "Body Armour" && build.ids.includes("9988"))
         add(slot, baseFor(slot, level, stats, "Four" + type + kind), []);
       else add(slot, baseFor(slot, level, stats, "Four" + type + kind), mods);
     }
     if (p.gear["Body Armour"] && build.ids.includes("9988"))
       p.gear["Body Armour"].rarity = "normal";
-    const weapon = BuildKit.base(target.gear["Weapon 1"]).type;
-    const hands = family === "sword" ? "Two Hand Sword" : weapon;
-    const first = baseFor(hands, level, stats);
-    add(
-      "Weapon 1",
-      first,
-      spellcaster
-        ? [spell, cast, mana, /increased Critical Hit Chance for Spells$/]
-        : minions
-          ? [/increased damage/i, / to Spirit$/, mana]
-          : [
-              added,
-              phys,
-              speed,
-              /increased Critical Hit Chance$/,
-              / to Accuracy Rating$/,
-            ],
-    );
+    const weapon = BuildKit.base(target.gear["Weapon 1"]);
+    const hands = family === "sword" ? "Two Hand Sword" : weapon.type;
+    let first = baseFor(hands, level, stats);
+    if (
+      bowMaps &&
+      weapon.level <= level &&
+      weapon.req.every((v, i) => stats[i] >= v)
+    )
+      first = target.gear["Weapon 1"].base;
+    const crit = /increased Critical Hit Chance$/;
+    let weaponMods = [added, phys, speed, crit, / to Accuracy Rating$/];
+    if (coldBow)
+      weaponMods = [
+        added,
+        phys,
+        /^Adds .*Cold Damage$/,
+        / to Level of all Projectile Skills$/,
+        main.supports.some((s) => s.id === "GarukhansResolveSupport")
+          ? crit
+          : speed,
+      ];
+    else if (spellcaster)
+      weaponMods = [
+        spell,
+        cast,
+        mana,
+        /increased Critical Hit Chance for Spells$/,
+      ];
+    else if (minions) weaponMods = [/increased damage/i, / to Spirit$/, mana];
+    add("Weapon 1", first, weaponMods);
     if (hands === "Bow")
       add("Weapon 2", baseFor("Quiver", level, stats), [
+        ...flatCold,
         added,
         speed,
         / to Accuracy Rating$/,
@@ -544,7 +599,12 @@
         if (!rank || BuildKit.grantKind({ id: key })) continue;
         g = BuildKit.skill(key, rank);
       }
-      if (key === id || (step && !source?.grant && source?.supports.length)) {
+      const alternatives = row.levelSupports?.[key];
+      if (
+        key === id ||
+        alternatives ||
+        (step && !source?.grant && source?.supports.length)
+      ) {
         const limit = [4, 10, 32, 55, 75].filter((n) => n <= level).length;
         const tier = 1 + [20, 38, 54, 66].filter((n) => n <= level).length;
         const supports =
@@ -556,6 +616,16 @@
                   (s.id !== "EncroachingGroundSupport" || tier >= 5),
               )
             : [];
+        // Fill empty sockets with campaign supports until the target links
+        // unlock. Never put two tiers of the same support on one skill.
+        for (const support of alternatives || []) {
+          const gem = BuildKit.gem(support);
+          if (
+            gem.tier <= tier &&
+            !supports.some((s) => BuildKit.gem(s.id).family === gem.family)
+          )
+            supports.push({ id: support, enabled: true });
+        }
         g.supports = supports.slice(0, limit).map((s) => ({ ...s }));
         if (limit && key === id && !g.supports.length && !source?.grant)
           g.supports = [{ id: early, enabled: true }];
@@ -567,6 +637,9 @@
             return true;
           });
           if (source?.set) g.set = source.set;
+          // For multi-effect skills, link hit supports to the damaging effect
+          // selected by the guide (e.g. falling ice or Wind Dancer's blast).
+          if (source?.active) g.active = source.active;
           // Hit supports apply to the explosion. Charged Mark adds a third
           // triggered skill to this group when that support becomes available.
           if (key === "BloodhoundsMark")
@@ -577,6 +650,11 @@
       }
       p.skills.push(g);
     }
+    if (
+      target.config.purpleFlameStacks != null &&
+      p.skills.some((g) => g.id === "IntoTheBreach")
+    )
+      p.config.purpleFlameStacks = target.config.purpleFlameStacks;
     return BuildKit.sanitize(p);
   }
   function adapt(row, config) {
