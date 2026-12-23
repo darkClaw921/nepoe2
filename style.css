@@ -1940,3 +1940,140 @@ body:has(main:not([hidden]) #treeRoute:not([hidden])) #toast {
     font-size: 10px;
   }
 }
+
+/* Inventory scanner */
+@media (min-width: 761px) {
+  header nav .lootSuffix { display: inline; }
+}
+@media (max-width: 1320px) {
+  header > button span { display: none; }
+}
+@media (max-width: 850px) {
+  header nav .lootSuffix { display: none; }
+}
+@media (max-width: 760px) {
+  header nav { justify-content: space-evenly; gap: 0; }
+  header nav button { font-size: clamp(12px, 4vw, 17px); padding-inline: 2px; }
+}
+body:has(#scanner:not([hidden])) header > button { display: none; }
+#scanner {
+  height: calc(100dvh - 72px);
+  overflow: auto;
+  padding: 4vh 4vw max(24px, env(safe-area-inset-bottom));
+  line-height: 1.5;
+}
+.scanLayout {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  align-items: start;
+  gap: 4vw;
+  max-width: 1100px;
+  margin: auto;
+}
+.scanLayout > div { min-width: 0; }
+.scanHeading, .scanActions, #scanTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scanHeading { justify-content: space-between; margin-bottom: 14px; }
+#scanner :is(h1, h2) { color: var(--gold); font: 25px Georgia; margin: 0; }
+#scanLeague { max-width: 55%; padding: 9px 6px; color: #edeae3; }
+#scanFrame {
+  aspect-ratio: 1; max-height: 67dvh; width: 100%;
+  position: relative;
+  background: #05070b;
+  border: 1px solid #594a34;
+  overflow: hidden;
+}
+#scanFrame video {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  cursor: auto;
+  touch-action: auto;
+  position: absolute;
+}
+.scanCorners {
+  position: absolute;
+  left: 4%; right: 4%; top: 50%; transform: translateY(-50%); aspect-ratio: 4/3; max-height: 94%;
+  border: 2px solid var(--gold);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 0, 7% 0, 7% 10%, 0 10%, 0 90%, 7% 90%, 7% 100%, 93% 100%, 93% 90%, 100% 90%, 100% 10%, 93% 10%, 93% 0);
+}
+#scanPrompt {
+  position: absolute;
+  inset: 12%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  gap: 12px;
+  color: var(--gold);
+}
+#scanPrompt span { max-width: 270px; color: #c4c5ce; }
+#scanStatus { margin: 12px 0; }
+.scanActions button { flex: 1; height: 45px; padding: 0 6px; }
+.scanNote, #scanQuote small { color: var(--muted); font-size: 13px; }
+.scanReport { margin-top: 52px; overflow-wrap: anywhere; }
+#scanGuide ol { padding-left: 22px; line-height: 1.6; }
+#scanGuide li { padding: 4px 0 6px 6px; }
+#scanGuide li::marker, #scanEdit summary { color: var(--gold); }
+#scanEdit { border-top: 1px solid var(--line); margin-top: 18px; }
+#scanEdit summary { padding: 13px 0; cursor: pointer; }
+#scanText {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  background: #090b10;
+  color: inherit;
+  font: 16px/1.45 Arial;
+  padding: 10px;
+  margin-bottom: 10px;
+  border: 1px solid var(--line);
+}
+#scanTitle { border-bottom: 1px solid #594a34; padding-bottom: 10px; }
+#scanTitle .bp-icon {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  background-image: url(assets/build-items.webp);
+  background-size: 3200% 3600%;
+}
+#scanTitle .unique { color: #f4a366; }
+#scanQuote { padding: 12px 0 4px; }
+#scanQuote b { display: block; font-size: 21px; color: #a5debe; }
+#scanQuote small { display: block; margin-top: 4px; }
+#scanTrade { display: inline-block; padding: 7px 0; color: var(--gold); }
+#scanStats { color: #b9c4ff; white-space: pre-line; font-size: 15px; }
+#scanStats p { margin: 7px 0; }
+#scanStats details { margin-top: 10px; color: var(--muted); }
+#scanStats summary { cursor: pointer; }
+@media (max-width: 760px) {
+  #scanner { height: calc(100dvh - 96px); padding-top: 12px; }
+  .scanLayout { display: block; max-width: 520px; }
+  .scanReport { margin-top: 16px; }
+  #scanner :is(h1, h2) { font-size: 21px; }
+  #scanLeague { font-size: 13px; max-width: 56%; }
+
+}
+#scanOverlay {
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 4%;
+  background: #090b10ed;
+  border-top: 1px solid #97784d;
+  font: 18px Georgia;
+  color: var(--gold);
+}
+#scanPrice { color: #b5f3ce; text-align: right; font: bold 21px Arial; }
+#scanOverlay div { flex: none; text-align: right; }
+#scanAsk { display: block; font: 13px/1.4 Arial; color: #edeae3; }
+@media (max-width: 760px) and (orientation: portrait) {
+  #scanFrame { aspect-ratio: 4/5; }
+}

@@ -26,7 +26,8 @@
         Дерево<span> навыков</span></button
       ><button id="buildTab" aria-pressed="false">Билды</button>
       <button id="tradeTab" aria-pressed="false">Торговля</button>
-      <button id="lootTab" aria-pressed="false">Лут-фильтры</button>
+      <button id="lootTab" aria-pressed="false">Лут<span class="lootSuffix">-фильтры</span></button>
+      <button id="scanTab" aria-pressed="false">Сканер</button>
     </nav>
     <div class="fill"></div>
     <button id="import" data-i="import" title="Импорт персонажа">
@@ -472,6 +473,54 @@
     </div>
   </div>
   <div id="build" hidden aria-label="Билды"></div>
+  <div id="scanner" hidden>
+    <div class="scanLayout">
+      <div>
+        <div class="scanHeading">
+          <h1>Оценка лута</h1>
+          <select id="scanLeague" aria-label="Лига для оценки"></select>
+        </div>
+        <div id="scanFrame">
+          <video id="scanVideo" muted autoplay playsinline></video>
+          <div id="scanOverlay" hidden>
+            <span id="scanName"></span>
+            <div><b id="scanPrice"></b><small id="scanAsk"></small></div>
+          </div>
+          <div class="scanCorners"></div>
+          <div id="scanPrompt">
+            <svg width="50" height="46" viewBox="0 0 50 46" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M4 13h10l4-6h14l4 6h10v26H4Z"/><circle cx="25" cy="25" r="9"/><path d="M25 19l4 6-4 6-4-6Z"/>
+            </svg>
+            <span>Поместите в рамку всю подсказку с названием и свойствами</span>
+          </div>
+        </div>
+        <p id="scanStatus" role="status"></p>
+        <div class="scanActions">
+          <button id="scanStart" class="gold">Включить камеру</button>
+        </div>
+        <p class="scanNote">Видео остаётся на устройстве. Для оценки запрашиваются цены категории в выбранной лиге.</p>
+      </div>
+      <div class="scanReport">
+        <div id="scanResult" hidden>
+          <div id="scanTitle"></div>
+          <div id="scanQuote" aria-live="polite"></div>
+          <a id="scanTrade" target="_blank" rel="noopener noreferrer">Сравнить объявления на PoE Trade ↗</a>
+          <div id="scanStats"></div>
+        </div>
+        <div id="scanGuide">
+          <h2>Как узнать цену</h2>
+          <ol><li>В инвентаре выберите предмет, чтобы появились характеристики.</li>
+          <li>Наведите камеру на текст и держите телефон ровно. Цена появится поверх видео.</li>
+          <li>Сверьте лигу и свойства с объявлениями перед продажей.</li></ol>
+        </div>
+        <details id="scanEdit">
+          <summary>Исправить распознанный текст</summary>
+          <textarea id="scanText" rows="7" maxlength="6000" aria-label="Описание предмета" placeholder="Название, база и характеристики с новой строки"></textarea>
+          <button id="scanCheck">Проверить предмет</button>
+        </details>
+      </div>
+    </div>
+  </div>
   <dialog>
     <button id="close" title="Закрыть">×</button>
     <h2></h2>
@@ -495,5 +544,6 @@
   <script src="assets/build-picker.js"></script>
   <script src="assets/build-top.js"></script>
   <script src="assets/build.js"></script>
+  <script src="assets/scanner.js"></script>
   <script src="trade.js"></script>
 </html>

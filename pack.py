@@ -35,6 +35,7 @@ for script in (
     "assets/build-picker.js",
     "assets/build-top.js",
     "assets/build.js",
+    "assets/scanner.js",
     "trade.js",
 ):
     source = Path(script).read_text().replace("</script", r"<\/script")

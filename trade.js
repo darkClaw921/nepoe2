@@ -130,17 +130,22 @@
       polling = false;
     }
   }
-  function switchTab(on, loot = false, build = false) {
+  function switchTab(on, loot = false, build = false, scan = false) {
+    const tree = !on && !loot && !build && !scan;
+    by("scanTab").setAttribute("aria-pressed", scan);
+    by("scanner").hidden = !scan;
+    if (scan) ItemScanner.open();
+    else ItemScanner.close();
     by("build").hidden = !build;
     by("buildTab").setAttribute("aria-pressed", build);
     if (build) window.Planner.show();
-    else window.Planner.hide(on ? "trade" : loot ? "loot" : "");
+    else window.Planner.hide(on ? "trade" : loot ? "loot" : scan ? "scan" : "");
     by("loot").hidden = !loot;
     by("lootTab").setAttribute("aria-pressed", loot);
     if (loot) openLoot();
     market.hidden = !on;
-    $("main").hidden = on || loot || build;
-    by("treeTab").setAttribute("aria-pressed", !on && !loot && !build);
+    $("main").hidden = !tree;
+    by("treeTab").setAttribute("aria-pressed", tree);
     by("tradeTab").setAttribute("aria-pressed", on);
     if (on) {
       if (!initialized && local) {
@@ -151,8 +156,9 @@
       }
       poll();
       render();
-    } else if (!loot && !build) resize();
+    } else if (tree) resize();
   }
+  by("scanTab").onclick = () => switchTab(false, false, false, true);
   by("buildTab").onclick = () => switchTab(false, false, true);
   by("lootTab").onclick = () => switchTab(false, true);
   by("treeTab").onclick = () => switchTab(false);
@@ -539,4 +545,6 @@
     switchTab(true);
   else if (new URLSearchParams(location.search).get("tab") === "loot")
     switchTab(false, true);
+  else if (new URLSearchParams(location.search).get("tab") === "scan")
+    by("scanTab").click();
 })();

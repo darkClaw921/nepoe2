@@ -1,0 +1,21 @@
+[Unit]
+Description=nepoe2 public price cache
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 -IB /opt/nepoe2-prices/prices.py
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+MemoryMax=160M
+TasksMax=64
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,6 @@
+Unmodified local browser distributions, loaded only by the scanner.
+Tesseract.js 6.0.1 https://github.com/naptha/tesseract.js
+Tesseract.js-core 6.1.2 https://github.com/naptha/tesseract.js-core (LSTM builds)
+Tesseract language models rus and eng from @tesseract.js-data/{rus,eng}
+1.0.0, 4.0.0_best_int https://github.com/naptha/tessdata
+Apache 2.0, see LICENSE.txt and the notices beside each bundle.

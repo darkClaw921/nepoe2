@@ -1,6 +1,7 @@
 """Loopback-only PoE 2 planner. Public OAuth client, PKCE, no disk tokens."""
 
 from market import market
+from prices import get_prices
 import base64
 import hashlib
 import json
@@ -37,6 +38,13 @@ files.update(
         "/assets/" + p.name: p
         for p in (ROOT / "assets").iterdir()
         if p.suffix in (".js", ".css", ".webp", ".png", ".txt")
+    }
+)
+files.update(
+    {
+        "/assets/ocr/" + p.name: p
+        for p in (ROOT / "assets" / "ocr").iterdir()
+        if p.suffix in (".js", ".txt", ".gz")
     }
 )
 files["/"] = ROOT / "index.html"
@@ -83,9 +91,15 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("Host") not in HOSTS:
             return self.send({}, 403)
         path = urlsplit(self.path)
+        if path.path.startswith("/prices/"):
+            return self.send(*get_prices(path.path))
         if path.path in files:
             p = files[path.path]
-            return self.send(p.read_bytes(), 200, mimetypes.guess_type(p.name)[0])
+            return self.send(
+                p.read_bytes(),
+                200,
+                mimetypes.guess_type(p.name)[0] or "application/octet-stream",
+            )
         if path.path == "/poe/status":
             return self.send({"enabled": bool(CLIENT and UA)})
         if path.path != "/callback" or not CLIENT:
