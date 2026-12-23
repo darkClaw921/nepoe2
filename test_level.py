@@ -62,6 +62,7 @@ def check(browser, url, offline=False):
         base = stats()
         assert base not in ("0", "—")
         page.fill("#btLevel", "1")
+        assert page.is_visible("#btGear .bt-items")
         assert page.evaluate(
             "Planner.guide().build.ids.length===0 && !Planner.guide().build.asc"
         )
@@ -162,6 +163,8 @@ def check(browser, url, offline=False):
         page.wait_for_selector("[data-field=level]")
         page.fill("[data-field=level]", "56")
         page.press("[data-field=level]", "Tab")
+        assert page.evaluate("state.progression.treeOnly && state.loadout.level===56")
+        assert page.evaluate("JSON.stringify(state.loadout.gear)") == before
         click("levelGuide")
         assert page.input_value("#btLevel") == "56"
         assert page.evaluate(
@@ -177,6 +180,61 @@ def check(browser, url, offline=False):
         click("btClearLevel")
         assert page.evaluate("!Planner.guide().progress")
         assert not page.locator("#btBonus").count()
+
+        # An editor level change should match the same guide's gallery preview.
+        page.goto(url + "?tab=top&build=chayula-ice-shot&level=10")
+        page.wait_for_selector("#btUpgrades")
+        assert "ур. 15" in page.inner_text("#btUpgrades")
+        page.fill("#btLevel", "55")
+        target = page.evaluate("Planner.guide().build")
+        assert len(target["loadout"]["skills"][0]["supports"]) == 4
+        page.fill("#btLevel", "10")
+        click("btApply")
+        click("confirm")
+        field = page.locator('[data-field="level"]')
+        weapon = page.locator('[data-act="slot"][data-key="Weapon 1"] .bp-slotname')
+        supports = page.locator(".bp-support summary")
+        original = page.evaluate("state")
+        assert weapon.inner_text() == "Короткий лук"
+        assert supports.count() == 2
+        assert "ур. 15" in page.inner_text("#bpUpgrades")
+        field.fill("55")
+        field.press("Enter")
+        assert page.evaluate("state") == target
+        assert weapon.inner_text() == "Лук с двойными плечами"
+        assert supports.count() == 4 and "Охлаждение" in supports.all_inner_texts()
+        assert "Ледяной выстрел" in page.inner_text(".bp-geminfo h3")
+        assert page.evaluate("read('poe-draft')") == target
+        click("undo")
+        assert page.evaluate("state") == original
+        click("redo")
+        assert page.evaluate("state") == target
+        fit(390, 320)
+        page.goto(url + "?tab=build", wait_until="domcontentloaded")
+        field.wait_for()
+        assert field.input_value() == "55"
+        field.fill("10")
+        page.wait_for_function("state.loadout.level === 10")
+        assert page.evaluate("state") == original
+        assert supports.count() == 2
+        field.fill("101")
+        field.press("Tab")
+        assert field.input_value() == "10" and page.evaluate("state") == original
+        click("slot", "Boots")
+        click("unequip")
+        field.fill("55")
+        field.press("Tab")
+        assert page.evaluate("!state.loadout.gear.Boots && state.loadout.level === 55")
+        assert supports.count() == 4 and weapon.inner_text() == "Лук с двойными плечами"
+        click("levelGuide")
+        assert page.evaluate("Planner.guide().id==='chayula-ice-shot'")
+        assert page.input_value("#btLevel") == "55"
+        click("btClearLevel")
+        click("btApply")
+        click("confirm")
+        field.fill("10")
+        field.press("Tab")
+        assert page.evaluate("state") == original
         assert not errors, errors
         assert not [
             r

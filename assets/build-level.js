@@ -32,6 +32,8 @@
       /^[a-z][a-z0-9-]{0,70}$/.test(raw.guide)
     )
       out.guide = raw.guide;
+    if (raw.kitVersion === 2) out.kitVersion = 2;
+    if (raw.treeOnly === true) out.treeOnly = true;
     return out;
   }
   function budget(config) {
@@ -161,7 +163,7 @@
       asc: ascIds.length ? source.asc : "",
       ids,
       attrs,
-      progression: { ...config, guide: row.id },
+      progression: { ...config, guide: row.id, kitVersion: 2 },
     };
     return {
       build,
@@ -255,6 +257,81 @@
     LunarAssault: "wolf",
   };
   const mainOf = (row) => row.build.loadout.skills[row.build.loadout.main];
+  // Some builds level with a different skill until an item or ascendancy
+  // unlocks the final one. These links belong to the skill actually in use.
+  const campaignLinks = {
+    ChargedSlash: [
+      "AddedLightningDamageSupport",
+      "ElementalArmamentSupportTwo",
+      "CloseCombatSupport",
+      "LivingLightningSupport",
+      "RapidAttacksSupport",
+    ],
+    ViperStrike: ["EscalatingPoisonSupport", "BurstingPlagueSupport"],
+    FreezingTrap: [
+      "ElementalArmamentSupport",
+      "FreezeSupport",
+      "ConcentratedAreaSupport",
+      "EfficiencySupport",
+    ],
+    LightningArrow: ["RapidAttacksSupport", "ElementalArmamentSupportTwo"],
+    RollingSlam: ["FistOfWarSupport", "AftershockChanceSupport"],
+    Earthquake: ["FistOfWarSupport", "AftershockChanceSupport"],
+    FuriousSlam: ["RageSupport", "AftershockChanceSupport"],
+    IceNova: ["ControlledDestructionSupport", "FreezeSupport"],
+    Spark: [
+      "RapidCastingSupport",
+      "AddedLightningDamageSupport",
+      "ControlledDestructionSupport",
+    ],
+    Contagion: [
+      "SwiftAfflictionSupport",
+      "MagnifiedAreaSupport",
+      "ZenithSupport",
+      "ChaosMasterySupport",
+    ],
+    ExplosiveSpear: ["ElementalArmamentSupport", "RapidAttacksSupport"],
+    LightningSpear: ["AddedLightningDamageSupport"],
+    Entangle: ["RapidCastingSupport", "MagnifiedAreaSupport"],
+    FragmentationRounds: ["RapidAttacksSupport"],
+    FallingThunder: ["ElementalArmamentSupport", "RapidAttacksSupport"],
+    Cyclone: ["RapidAttacksSupport", "RageSupport"],
+    ShieldWall: ["WallFortress", "ConcentratedAreaSupport", "RageSupport"],
+    Comet: ["RapidCastingSupport", "AddedColdDamageSupport"],
+    ThrashingVines: ["ZenithSupport"],
+    ThunderousLeap: [
+      "AddedLightningDamageSupport",
+      "ElementalArmamentSupport",
+      "RapidAttacksSupport",
+    ],
+    ExplosiveGrenade: ["ConcentratedAreaSupport"],
+    Sunder: ["ConcentratedAreaSupport", "RageSupport"],
+    BladeOfNight: ["RageSupport", "ConcentratedAreaSupport"],
+    VipersBite: ["EscalatingPoisonSupport"],
+    BearRampage: ["RageSupport"],
+    IceShot: ["AddedColdDamageSupport"],
+    WildProtector: ["BrutalitySupportTwo"],
+  };
+  function fillLinks(g, source, tier, limit) {
+    if (g.supports.length >= limit) return;
+    const add = (id) => {
+      const gem = BuildKit.gem(id);
+      if (
+        g.supports.length < limit &&
+        gem?.tier <= tier &&
+        !g.supports.some((s) => BuildKit.gem(s.id).family === gem.family)
+      )
+        g.supports.push({ id, enabled: true });
+    };
+    // Use I/II of the same gem while a higher rank is unavailable.
+    // A support family alone can also contain unrelated unique gems.
+    for (const { id } of source?.supports || []) {
+      if (id === "PersistentGroundSupportTwo" && tier < 5) continue;
+      if (id.endsWith("Three")) add(id.slice(0, -5) + "Two");
+      if (/(Two|Three)$/.test(id)) add(id.replace(/(Two|Three)$/, ""));
+    }
+    for (const id of campaignLinks[g.id] || []) add(id);
+  }
   const stepAt = (row, level) => row.steps?.findLast((s) => s.level <= level);
   const unlock = (row) => {
     const g = mainOf(row);
@@ -374,7 +451,7 @@
   }
   // Select level-appropriate bases and legal, mid-roll affixes. This is a
   // reproducible shopping example; it never assumes the character owns the gear.
-  function starter(row, tree) {
+  function starter(row, tree, legacy = false) {
     const { build, cap } = tree,
       level = cap.level,
       target = row.build.loadout;
@@ -629,13 +706,17 @@
         g.supports = supports.slice(0, limit).map((s) => ({ ...s }));
         if (limit && key === id && !g.supports.length && !source?.grant)
           g.supports = [{ id: early, enabled: true }];
-        if (step) {
+        if (!legacy && key === id)
+          fillLinks(g, source, tier, Math.min(limit, main.supports.length));
+        if (step || !legacy) {
           g.supports = g.supports.filter((support) => {
             const colour = attribute(BuildKit.gem(support.id));
             if (!capacity[colour]) return false;
             capacity[colour]--;
             return true;
           });
+        }
+        if (step) {
           if (source?.set) g.set = source.set;
           // For multi-effect skills, link hit supports to the damaging effect
           // selected by the guide (e.g. falling ice or Wind Dancer's blast).
@@ -657,7 +738,7 @@
       p.config.purpleFlameStacks = target.config.purpleFlameStacks;
     return BuildKit.sanitize(p);
   }
-  function adapt(row, config) {
+  function adapt(row, config, legacy = false) {
     if (!config) return row;
     const progress = route(row, config),
       build = progress.build;
@@ -668,7 +749,7 @@
         if (!BuildKit.grantKind(g))
           g.level = Math.min(g.level, gemsAt(p.level));
       build.loadout = p;
-    } else build.loadout = starter(row, progress);
+    } else build.loadout = starter(row, progress, legacy);
     return {
       ...row,
       build,
@@ -677,11 +758,201 @@
       gem: BuildKit.gem(build.loadout.skills[build.loadout.main].id),
     };
   }
+
+  // Use actual recommendations, since quest overrides and attribute checks
+  // can shift the first usable level. A higher item level alone is not a swap.
+  function nextChanges(current) {
+    const gear = (p) =>
+      JSON.stringify(p.gear, (k, v) => (k === "ilvl" ? undefined : v));
+    const links = (p) =>
+      p.skills[p.main].supports
+        .map((s) => s.id)
+        .sort()
+        .join(",");
+    const { progression, loadout } = current.build;
+    const items = gear(loadout),
+      gems = links(loadout);
+    const changes = {};
+    if (current.progress.endgame) return changes;
+    for (let level = progression.level + 1; level <= 100; level++) {
+      const next = adapt(current.target, { ...progression, level });
+      const p = next.build.loadout;
+      if (!changes.gear && items !== gear(p)) changes.gear = level;
+      if (!changes.links && gems !== links(p)) changes.links = level;
+      if ((changes.gear && changes.links) || next.progress.endgame) break;
+    }
+    return changes;
+  }
+
+  // Compare the sanitized draft with the guide at its old level. Only fields
+  // still following the guide should move to the next recommendation.
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const sameTree = (a, b) =>
+    a.asc === b.asc && same(a.ids, b.ids) && same(a.attrs, b.attrs);
+  const sameKit = (a, b) =>
+    a.main === b.main && same(a.skills, b.skills) && same(a.gear, b.gear);
+  function keepEdits(before, current, next) {
+    for (const key of new Set([
+      ...Object.keys(before),
+      ...Object.keys(current),
+    ])) {
+      if (same(before[key], current[key])) continue;
+      if (Object.hasOwn(current, key)) next[key] = current[key];
+      else delete next[key];
+    }
+  }
+  function keepLinks(before, current, next) {
+    if (same(before, current)) return next;
+    // Keep a fully custom link intact. In a mixed link, new sockets and
+    // automatic rank upgrades are still useful alongside hand-picked gems.
+    const fixed = current.filter((s) => !before.some((old) => same(old, s)));
+    if (fixed.length === current.length) return current;
+    const removed = before.filter(
+      (s) => !current.some((item) => s.id === item.id),
+    );
+    const family = (s) => BuildKit.gem(s.id).family || s.id;
+    const skipped = new Set([...fixed, ...removed].map(family));
+    return fixed
+      .concat(next.filter((s) => !skipped.has(family(s))))
+      .slice(0, Math.max(current.length, next.length));
+  }
+  function keepSkills(before, current, next) {
+    if (same(before.skills, current.skills) && before.main === current.main)
+      return;
+    const groups = (p) => new Map(p.skills.map((g) => [g.id, g]));
+    const old = groups(before),
+      live = groups(current),
+      updated = groups(next);
+    const main = current.skills[current.main]?.id;
+    const chosen = main !== before.skills[before.main]?.id;
+    for (const id of old.keys()) if (!live.has(id)) updated.delete(id);
+    for (const [id, skill] of live) {
+      if (!old.has(id)) updated.set(id, skill);
+      else if (updated.has(id)) {
+        const prior = old.get(id),
+          target = updated.get(id);
+        const links = keepLinks(
+          prior.supports,
+          skill.supports,
+          target.supports,
+        );
+        keepEdits(prior, skill, target);
+        target.supports = links;
+      } else if ((chosen && id === main) || !same(old.get(id), skill))
+        updated.set(id, skill);
+    }
+    // Duplicate groups can have different supports. Never collapse a custom
+    // setup or push one of its skills past the editor's 16-group limit.
+    if (
+      !live.size ||
+      live.size !== current.skills.length ||
+      updated.size > 16
+    ) {
+      next.skills = current.skills;
+      next.main = current.main;
+      return;
+    }
+    const primary = chosen ? main : next.skills[next.main].id;
+    next.skills = [...updated.values()];
+    next.main = Math.max(
+      0,
+      next.skills.findIndex((g) => g.id === primary),
+    );
+  }
+  function previousBuild(row, state) {
+    const { progression: profile, loadout: p } = state;
+    if (!profile) return row.build;
+    if (profile.kitVersion || profile.treeOnly)
+      return adapt(row, profile).build;
+    // A pre-update draft may have only the level number changed. Recover
+    // the old recommendation so it won't be mistaken for a manual edit.
+    const before = adapt(row, profile, true).build;
+    if (sameTree(state, before)) return before;
+    if (sameKit(p, row.build.loadout)) {
+      // Endgame items have fixed item levels. Only accept an exact match
+      // against the guide's passive allocation, including attribute choices.
+      for (let level = row.build.loadout.level; level <= 100; level++) {
+        const prior = route(row, { ...profile, level });
+        if (prior.endgame && sameTree(state, prior.build))
+          return { ...prior.build, loadout: row.build.loadout };
+      }
+      return row.build;
+    }
+    const level = p.gear["Weapon 1"]?.ilvl;
+    if (level && level !== p.level) {
+      const prior = adapt(row, { ...profile, level }, true).build;
+      if (sameKit(p, prior.loadout) || sameTree(state, prior)) return prior;
+    }
+    return before;
+  }
+  function relevel(catalog, state, level) {
+    const p = state.loadout,
+      profile = state.progression;
+    const rows = catalog.filter((row) => row.build.hero === state.hero);
+    let row = rows.find((r) => r.id === profile?.guide);
+    if (!profile && !state.character) {
+      // Older final presets were saved without a route identifier.
+      row = rows.find(
+        (r) => sameTree(state, r.build) && sameKit(p, r.build.loadout),
+      );
+      if (
+        !row &&
+        (p.example ||
+          same(
+            { ...p, level: 20, example: true },
+            BuildKit.sanitize(BuildKit.starter(state.hero)),
+          ))
+      ) {
+        const skill = BuildKit.examples[state.hero][1];
+        // The Shadow and Warrior examples have no exact skill guide.
+        const fallback = { 4: "viper-strike", 6: "earthquake" };
+        row =
+          rows.find((r) => mainOf(r).id === skill) ||
+          rows.find((r) => r.id === fallback[state.hero]);
+        if (row) {
+          if (!state.ids.length && !state.asc)
+            return adapt(row, { level }).build;
+          // A class example can also sit on a player's own passive tree.
+          // Scale the sample gear and gems without taking over that tree.
+          const ascend =
+            state.asc === row.build.asc ? costOf(state.ids.filter(isAsc)) : 0;
+          const { loadout } = adapt(row, { level, ascend }).build;
+          return { ...state, loadout: { ...loadout, example: true } };
+        }
+      }
+    }
+    if (!row) return null;
+    const next = adapt(row, { ...profile, level }).build;
+    const before = previousBuild(row, state);
+    if (!sameTree(state, before) && !sameTree(state, row.build)) {
+      next.ids = state.ids;
+      next.attrs = state.attrs;
+      next.asc = state.asc;
+    }
+    // Only "Только дерево" retained an imported character name in old saves.
+    if (profile?.treeOnly || state.character) {
+      next.progression.treeOnly = true;
+      next.loadout = { ...p, level };
+    } else {
+      const old = before.loadout,
+        target = next.loadout;
+      keepEdits(old.gear, p.gear, target.gear);
+      keepSkills(old, p, target);
+      keepEdits(old.config, p.config, target.config);
+      if (p.quests !== old.quests || p.questSpirit !== old.questSpirit) {
+        target.quests = p.quests;
+        target.questSpirit = p.questSpirit;
+      }
+    }
+    return { ...state, ...next };
+  }
   window.BuildLevel = {
     settings,
     budget,
     route,
     adapt,
+    nextChanges,
+    relevel,
     unlock,
     stepAt,
     costOf,

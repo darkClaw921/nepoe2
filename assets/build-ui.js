@@ -213,6 +213,10 @@
       );
     };
     const counts = by("count").textContent + " / " + by("limit").textContent;
+    const exampleHint =
+      state.ids.length || state.asc
+        ? "При смене уровня обновим вещи и камни примера. Ваше дерево сохранится."
+        : "При смене уровня подберём экипировку, камни и дерево для вашего класса.";
     const jewels = passiveSockets();
     return `<div class="bp-card bp-gear">
     <div class="bp-portrait"><div class="bp-char">
@@ -223,6 +227,7 @@
     </div>
     <div class="bp-pad">
      ${btn("levelGuide", (state.progression ? "Маршрут прокачки" : "Подобрать билд") + " · ур. " + p.level + " →", "", "bp-level-guide")}
+     <div class="bp-upgrades" id="bpUpgrades">${p.example && !state.progression && !state.character ? exampleHint : ""}</div>
      <div class="bp-row bp-title"><h2>Экипировка</h2>${btn("tree", "Дерево · " + counts + " ↗", "", "bp-link")}</div>
      <div class="bp-inventory">${Object.keys(K.slots).slice(0, 10).map(slot).join("")}${extraRing() ? slot("Ring 3") : ""}</div>
      <details class="bp-fold" id="bpExtras"><summary>Флаконы и обереги · ${

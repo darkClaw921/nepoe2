@@ -162,7 +162,112 @@ function checkBowMonk(row, b, level) {
   }
 }
 
+function editorChanges() {
+  const rows = BUILD_GUIDES.map((r) => ({
+    ...r,
+    build: { ...r.build, loadout: K.sanitize(r.build.loadout) },
+  }));
+  const monk = rows.find((r) => r.id === "chayula-ice-shot");
+  const guide = (level) => L.adapt(monk, { level, bonus: 4, ascend: 0 }).build;
+  const stale = guide(10);
+  stale.progression.level = stale.loadout.level = 42;
+  delete stale.progression.kitVersion;
+  assert.deepEqual(L.relevel(rows, stale, 55), guide(55));
+  const late = L.adapt(monk, { level: 100 }).build;
+  late.progression.level = late.loadout.level = 42;
+  delete late.progression.kitVersion;
+  assert.deepEqual(
+    L.relevel(rows, late, 55),
+    L.adapt(monk, { level: 55 }).build,
+  );
+  assert.deepEqual(L.nextChanges(L.adapt(monk, { level: 10 })), {
+    gear: 11,
+    links: 15,
+  });
+  assert.deepEqual(L.nextChanges(L.adapt(monk, { level: 100 })), {});
+  const tree = guide(10);
+  tree.progression.treeOnly = true;
+  tree.loadout = K.sanitize({ ...K.starter("10"), level: 10 });
+  const only = L.relevel(rows, tree, 55);
+  assert.deepEqual(only.ids, guide(55).ids);
+  assert.deepEqual(only.loadout, { ...tree.loadout, level: 55 });
+  assert.equal(L.settings(only.progression).treeOnly, true);
+
+  const edited = guide(15);
+  edited.ids.pop();
+  edited.loadout.gear.Boots.quality = 19;
+  delete edited.loadout.gear.Helmet;
+  edited.loadout.skills[0].quality = 17;
+  edited.loadout.skills[1].supports = [
+    { id: "RapidAttacksSupport", enabled: false },
+  ];
+  edited.loadout.config.enemyLevel = 50;
+  const snapshot = structuredClone(edited);
+  const after = L.relevel(rows, edited, 55);
+  const expected = guide(55);
+  assert.deepEqual(edited, snapshot);
+  assert.deepEqual(after.ids, edited.ids);
+  assert.deepEqual(after.loadout.gear.Boots, edited.loadout.gear.Boots);
+  assert(!after.loadout.gear.Helmet);
+  assert.deepEqual(
+    after.loadout.gear["Weapon 1"],
+    expected.loadout.gear["Weapon 1"],
+  );
+  assert.equal(after.loadout.config.enemyLevel, 50);
+  assert.deepEqual(after.loadout.skills[0], {
+    ...expected.loadout.skills[0],
+    quality: 17,
+  });
+  assert.deepEqual(
+    after.loadout.skills.find((s) => s.id === edited.loadout.skills[1].id)
+      .supports,
+    edited.loadout.skills[1].supports,
+  );
+  const mixed = guide(15);
+  mixed.loadout.skills[0].supports[0].enabled = false;
+  const links = L.relevel(rows, mixed, 55).loadout.skills[0].supports;
+  assert.deepEqual(links[0], mixed.loadout.skills[0].supports[0]);
+  assert.equal(links.length, 4);
+  assert(links.some((s) => s.id === "ElementalArmamentSupportTwo"));
+  assert(!links.some((s) => s.id === "RapidAttacksSupportTwo"));
+  for (const hero of Object.keys(K.examples)) {
+    const example = {
+      hero,
+      asc: "",
+      ids: [],
+      attrs: {},
+      loadout: K.sanitize(K.starter(hero)),
+    };
+    const next = L.relevel(rows, example, 55);
+    assert.equal(next.hero, hero);
+    assert.equal(next.loadout.level, 55);
+    assert(next.loadout.skills[next.loadout.main].supports.length >= 3);
+    const custom = { ...example, ids: next.ids.slice(0, 2) };
+    const sample = L.relevel(rows, custom, 55);
+    assert.equal(sample.loadout.level, 55);
+    assert.deepEqual(sample.ids, custom.ids);
+    assert(!sample.progression && sample.loadout.example);
+    assert.equal(
+      L.relevel(rows, { ...example, character: "Imported" }, 55),
+      null,
+    );
+    assert.equal(L.relevel(rows, { ...example, loadout: K.blank() }, 55), null);
+  }
+  const arrow = rows.find((r) => r.id === "lightning-arrow");
+  const saved = L.adapt(arrow, { level: 10 }).build;
+  delete saved.progression.kitVersion;
+  // Pre-update saves had only one support at this point.
+  saved.loadout.skills[0].supports = [
+    { id: "AddedLightningDamageSupport", enabled: true },
+  ];
+  assert.deepEqual(
+    L.relevel(rows, saved, 55),
+    L.adapt(arrow, { level: 55 }).build,
+  );
+}
+
 async function check() {
+  editorChanges();
   const all = process.argv.includes("--full");
   const run =
     all || process.argv.includes("--pob")
@@ -177,6 +282,10 @@ async function check() {
     };
     const original = JSON.stringify(row);
     assert.equal(L.adapt(row, null), row);
+    assert.deepEqual(
+      L.relevel([row], row.build, 10),
+      L.adapt(row, { level: 10 }).build,
+    );
     let previous;
     for (let level = 1; level <= 100; level++) {
       try {
@@ -192,6 +301,7 @@ async function check() {
         );
         assert(b.ids.every((id) => p.levels[id] <= level));
         if (previous) {
+          assert.deepEqual(L.relevel([row], previous.build, level), b);
           assert.deepEqual(
             b.ids.slice(0, previous.build.ids.length),
             previous.build.ids,
@@ -212,6 +322,18 @@ async function check() {
         assert(kit.gear["Weapon 1"]);
         const main = kit.skills[kit.main];
         assert(main?.enabled);
+        if (!p.endgame) {
+          const goal = row.build.loadout;
+          const slots = [4, 10, 32, 55, 75].filter((l) => l <= level).length;
+          const tier = 1 + [20, 38, 54, 66].filter((l) => l <= level).length;
+          const links = main.supports.map((s) => K.gem(s.id));
+          assert.equal(
+            links.length,
+            Math.min(slots, goal.skills[goal.main].supports.length),
+          );
+          assert(links.every((g) => g.tier <= tier));
+          assert.equal(new Set(links.map((g) => g.family)).size, links.length);
+        }
         if (row.steps && !p.endgame) {
           const step = L.stepAt(row, level);
           const withoutBooks = L.adapt(row, { level, bonus: 0 }).build.loadout;

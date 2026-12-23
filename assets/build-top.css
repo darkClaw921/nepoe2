@@ -1167,6 +1167,27 @@
 #build .bp-level-guide:hover {
   border-color: var(--gold);
 }
+.bp-upgrades:not(:empty) {
+  margin: 8px 0 12px;
+  font:
+    12px/1.45 Arial,
+    sans-serif;
+  color: var(--bp-soft);
+}
+#bpUpgrades:not(:empty) {
+  margin-top: -6px;
+}
+.bp-upgrades div {
+  display: flex;
+  gap: 2px 16px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+  color: #c9d1e2;
+}
+.bp-upgrades b {
+  color: var(--gold);
+  white-space: nowrap;
+}
 #btLevelBar,
 .bt-level-form,
 #btRewards,

@@ -1,4 +1,4 @@
-// Presets are loaded only for the gallery. Browsing, filtering and comparing
+// Presets are loaded on demand. Browsing, filtering and comparing
 // never put the selected tree or equipment in the player's draft.
 (() => {
   const K = BuildKit,
@@ -206,7 +206,7 @@
     }
     pendingCharacter = null;
     previewLevel = false;
-    profile = L.settings({ ...progression, level });
+    profile = L.settings({ ...progression, level, treeOnly: false });
     Object.assign(filters, {
       hero,
       focus: "",
@@ -594,6 +594,39 @@
       ${sample}${shoppingList(target)}${milestones}${tip}${more}
     </section>`;
   }
+  let lastHint;
+  async function showChanges(el, profile, guide) {
+    if (!profile?.guide || !el) return;
+    if (profile.treeOnly || (!guide && state.character)) {
+      el.textContent = "Только дерево · ваши вещи и умения сохраняются.";
+      return;
+    }
+    if (!catalog) {
+      try {
+        await load();
+      } catch {
+        el.textContent = "Не удалось загрузить рекомендации.";
+        return;
+      }
+    }
+    if (!el.isConnected) return;
+    const row = catalog.find((r) => r.id === profile.guide);
+    if (!row) return;
+    const key = JSON.stringify([
+      row.id,
+      profile.level,
+      profile.bonus,
+      profile.ascend,
+    ]);
+    if (lastHint?.key !== key)
+      lastHint = { key, ...L.nextChanges(guide || L.adapt(row, profile)) };
+    const { gear, links } = lastHint;
+    const when = (level) => (level ? "ур. " + level : "без замен");
+    el.innerHTML =
+      gear || links
+        ? `Следующие замены по гайду<div><span>Экипировка <b>${when(gear)}</b></span><span>Поддержки <b>${when(links)}</b></span></div>`
+        : "До конца гайда экипировка и поддержки не меняются.";
+  }
   function instruction(row) {
     const {
         cap,
@@ -628,6 +661,7 @@
        <div class="bt-budget"><span>Пассивные <b>${L.costOf(passive)} / ${points}</b></span><span>Восхождение <b>${L.costOf(ascIds)} / ${cap.ascend}</b></span></div>
        <small>${cap.level - 1} за уровни + ${cap.bonus} за кампанию${extra ? " + " + extra + " за восхождение" : ""}. ${profile?.bonus == null || profile?.ascend == null ? "Авто оценивает награды. Укажите полученные очки вручную, если они отличаются." : "Награды заданы вручную."}${p.questSpirit ? " Учтено " + p.questSpirit + " духа за задания. Это можно изменить в редакторе." : ""}</small>
        <p><strong>${e(name(row.gem))}</strong> · ${e(name(gear))}. ${e(change)}</p>
+       <div class="bp-upgrades" id="btUpgrades"></div>
        ${!endgame ? `<small>Пример для прокачки. ${missing ? "Для целевой сборки не хватает очков кампании или восхождения." : "Целевой комплект с ур. " + goal.build.loadout.level + "."}</small>` : ""}
        ${reserve ? `<p class="bt-warn">Оставьте ${count(reserve, "очко", "очка", "очков")} до перехода на целевую экипировку и восхождение. Пока пропустите ${later.map((id) => "«" + e(nodeLabel(id)) + "»").join(", ")}.</p>` : ""}
        ${extension ? `<small>После исходного дерева добавлено ${count(extension, "узел", "узла", "узлов")}. В списке они отмечены знаком +.</small>` : ""}
@@ -984,6 +1018,7 @@
   let refresh;
   function showDetail() {
     const el = by("btPreview");
+    const keepGear = displayed?.id === selected?.id && by("btGear")?.open;
     el.hidden = !selected;
     selectedNode = undefined;
     const config = profile || (filters.focus === "acts" ? { level: 1 } : null);
@@ -996,6 +1031,9 @@
       mappedGuide = null;
     }
     el.innerHTML = displayed ? preview(displayed) : "";
+    if (displayed?.progress)
+      showChanges(by("btUpgrades"), displayed.build.progression, displayed);
+    if (keepGear && displayed) by("btGear").open = true;
     const tree = by("btTreePreview");
     if (tree) {
       const box = tree.querySelector(".bt-map");
@@ -1265,6 +1303,8 @@
     filter,
     input,
     forCharacter,
+    showChanges,
+    relevel: (state, level) => L.relevel(catalog, state, level),
     step: () => selectedNode,
     syncLocation,
     stats,

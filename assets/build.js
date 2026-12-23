@@ -278,7 +278,13 @@
       craft = null;
       root.scrollTop = 0;
       const build = structuredClone(guide.build);
+      build.progression ??= {
+        level: build.loadout.level,
+        guide: id,
+        kitVersion: 2,
+      };
       if (treeOnly) {
+        build.progression.treeOnly = true;
         build.loadout = {
           ...structuredClone(plan),
           level: build.loadout.level,
@@ -380,6 +386,7 @@
           });
       return;
     }
+    if (view === "plan") Top.showChanges(by("bpUpgrades"), state.progression);
     calculate();
     if (!fresh) {
       for (const [k, v] of detailState) if (by(k)) by(k).open = v;
@@ -390,11 +397,15 @@
           ?.focus({ preventScroll: true });
     }
   }
-  function commit(next, { back = false, example = false } = {}) {
+  function commit(
+    next,
+    { back = false, example = false, replaceKit = false } = {},
+  ) {
     record();
     plan = K.sanitize({ ...next, example });
     craft = null;
     state.loadout = plan;
+    if (replaceKit && state.progression) state.progression.treeOnly = true;
     if (state.progression && state.progression.level !== plan.level) {
       state.progression = { ...state.progression, level: plan.level };
       toast("Уровень изменён. Обновите дерево через «Маршрут прокачки».");
@@ -414,6 +425,56 @@
     const next = structuredClone(plan);
     fn(next, next.skills[next.main]);
     commit(next);
+  }
+  let levelTimer;
+  async function changeLevel(input) {
+    clearTimeout(levelTimer);
+    const level = input.valueAsNumber;
+    if (!input.isConnected || !opened || view !== "plan") return;
+    if (!BuildLevel.settings({ level })) {
+      input.value = plan.level;
+      return toast("Укажите целый уровень от 1 до 100.");
+    }
+    if (level === plan.level) return;
+    try {
+      // A saved draft can open directly in the editor before the gallery has
+      // ever loaded. Ignore a late response after another edit or navigation.
+      if (
+        !Top.ready() &&
+        (state.progression?.guide || (!state.character && plan.skills.length))
+      ) {
+        try {
+          await Top.load();
+        } catch (err) {
+          // Free-form builds must remain editable without the catalogue.
+          if (state.progression?.guide || plan.example) throw err;
+        }
+        if (
+          !input.isConnected ||
+          !opened ||
+          view !== "plan" ||
+          input.valueAsNumber !== level
+        )
+          return;
+      }
+      const focus = document.activeElement === input;
+      const next = Top.ready() && Top.relevel(state, level);
+      if (next) {
+        record();
+        restore(next);
+      } else
+        update((p) => {
+          p.level = level;
+        });
+      if (focus)
+        root
+          .querySelector('[data-field="level"]')
+          ?.focus({ preventScroll: true });
+    } catch (err) {
+      if (!input.isConnected || input.valueAsNumber !== level) return;
+      input.value = plan.level;
+      toast(err.message);
+    }
   }
   function treeChanged() {
     if (!available || !opened) return;
@@ -552,6 +613,7 @@
             commit(example ? K.starter(state.hero) : K.blank(), {
               back: true,
               example,
+              replaceKit: true,
             }),
         );
       }
@@ -686,8 +748,9 @@
       } else updateChoice();
       return;
     }
+    if (k === "level") return changeLevel(input);
     update((next, g) => {
-      if (k === "level" || k === "quests") next[k] = value;
+      if (k === "quests") next[k] = value;
       if (k === "questSpirit") next.questSpirit = +value;
       if (k === "gemLevel") g.level = value;
       if (k === "gemQuality") g.quality = value;
@@ -738,6 +801,12 @@
   root.addEventListener("input", (event) => {
     const el = event.target;
     if (view === "top") return Top.input(el);
+    if (view === "plan" && el.dataset.field === "level") {
+      clearTimeout(levelTimer);
+      if (el.value && el.validity.valid)
+        levelTimer = setTimeout(() => changeLevel(el), 400);
+      return;
+    }
     if (el.id === "bpModQuery") {
       craft.q = el.value;
       C.search(craft);
@@ -745,6 +814,15 @@
     if (el.type === "range") el.nextElementSibling.value = el.value;
   });
   document.addEventListener("keydown", (event) => {
+    if (
+      opened &&
+      view === "plan" &&
+      event.target.dataset?.field === "level" &&
+      event.key === "Enter"
+    ) {
+      event.preventDefault();
+      return changeLevel(event.target);
+    }
     if (
       opened &&
       view === "top" &&
