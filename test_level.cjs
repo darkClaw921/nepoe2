@@ -360,14 +360,25 @@ async function check() {
             assert.equal(main.id, level < 50 ? "LightningArrow" : "GasArrow");
             if (level >= 50) assert.equal(main.set, 3);
           }
-          if (row.id === "wild-pack" && level === 22) {
-            const beforeTrial = L.adapt(row, { level, ascend: 0 }).build
-              .loadout;
+          if (row.id === "wild-pack" && level >= 22) {
+            const withoutTrial = L.adapt(row, { level, ascend: 0 }).build;
+            const beforeTrial = withoutTrial.loadout;
             assert(!beforeTrial.skills.some((s) => s.id === "WildProtector"));
             assert.equal(
               beforeTrial.skills[beforeTrial.main].id,
               "LightningSpear",
             );
+            const supports = beforeTrial.skills[beforeTrial.main].supports;
+            assert.equal(
+              supports.length,
+              [4, 10, 32, 55, 75].filter((n) => n <= level).length,
+            );
+            if (run && [22, 32, 55, 75].includes(level)) {
+              const result = run(K.request(beforeTrial, withoutTrial));
+              assert(!result.disabled && result.stats.CombinedDPS > 0);
+              assert.equal(result.linked.length, supports.length);
+              assert(result.linked.every(Boolean));
+            }
           }
         }
         if (level >= L.unlock(row))

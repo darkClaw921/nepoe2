@@ -133,6 +133,7 @@ def check(browser, url, offline=False):
         assert snapshot()[2] == "WildProtector"
         page.select_option("#btAscPoints", "0")
         assert snapshot()[2] == "LightningSpear"
+        assert page.locator(".bt-supports > span").count() == 2
         fit(320)
         click("Back")
         click("ClearLevel")

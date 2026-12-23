@@ -291,7 +291,12 @@
       "ChaosMasterySupport",
     ],
     ExplosiveSpear: ["ElementalArmamentSupport", "RapidAttacksSupport"],
-    LightningSpear: ["AddedLightningDamageSupport"],
+    LightningSpear: [
+      "AddedLightningDamageSupport",
+      "ElementalArmamentSupportTwo",
+      "ElementalPenetrationSupport",
+      "InnervateSupport",
+    ],
     Entangle: ["RapidCastingSupport", "MagnifiedAreaSupport"],
     FragmentationRounds: ["RapidAttacksSupport"],
     FallingThunder: ["ElementalArmamentSupport", "RapidAttacksSupport"],
@@ -677,8 +682,11 @@
         g = BuildKit.skill(key, rank);
       }
       const alternatives = row.levelSupports?.[key];
+      // A skill granted by the tree may be unavailable when the player has
+      // not completed a trial. Link the first usable skill in the step.
+      const primarySkill = legacy ? key === id : !p.skills.length;
       if (
-        key === id ||
+        primarySkill ||
         alternatives ||
         (step && !source?.grant && source?.supports.length)
       ) {
@@ -704,9 +712,9 @@
             supports.push({ id: support, enabled: true });
         }
         g.supports = supports.slice(0, limit).map((s) => ({ ...s }));
-        if (limit && key === id && !g.supports.length && !source?.grant)
+        if (limit && primarySkill && !g.supports.length && !source?.grant)
           g.supports = [{ id: early, enabled: true }];
-        if (!legacy && key === id)
+        if (!legacy && primarySkill)
           fillLinks(g, source, tier, Math.min(limit, main.supports.length));
         if (step || !legacy) {
           g.supports = g.supports.filter((support) => {
