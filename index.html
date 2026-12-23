@@ -482,10 +482,10 @@
         </div>
         <div id="scanFrame">
           <video id="scanVideo" muted autoplay playsinline></video>
-          <div id="scanOverlay" hidden>
+          <button id="scanOverlay" aria-haspopup="dialog" aria-controls="scanMarket" hidden>
             <span id="scanName"></span>
-            <div><b id="scanPrice"></b><small id="scanAsk"></small></div>
-          </div>
+            <span><b id="scanPrice"></b><small id="scanAsk"></small></span>
+          </button>
           <div class="scanCorners"></div>
           <div id="scanPrompt">
             <svg width="50" height="46" viewBox="0 0 50 46" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
@@ -494,29 +494,40 @@
             <span>Поместите в рамку всю подсказку с названием и свойствами</span>
           </div>
         </div>
-        <p id="scanStatus" role="status"></p>
         <div class="scanActions">
+          <button id="scanCompare" class="gold" aria-haspopup="dialog" aria-controls="scanMarket" disabled>Аналоги</button>
+          <button id="scanPin" aria-pressed="false" disabled>Закрепить</button>
           <button id="scanStart" class="gold">Включить камеру</button>
         </div>
+        <p id="scanStatus" role="status"></p>
         <p class="scanNote">Видео остаётся на устройстве. Для оценки запрашиваются цены категории в выбранной лиге.</p>
       </div>
       <div class="scanReport">
         <div id="scanResult" hidden>
           <div id="scanTitle"></div>
           <div id="scanQuote" aria-live="polite"></div>
-          <a id="scanTrade" target="_blank" rel="noopener noreferrer">Сравнить объявления на PoE Trade ↗</a>
+          <div class="scanLinks">
+            <button id="scanRelated" aria-haspopup="dialog" aria-controls="scanMarket">Аналоги</button>
+            <a id="scanTrade" target="_blank" rel="noopener noreferrer">Открыть PoE Trade ↗</a>
+          </div>
           <div id="scanStats"></div>
         </div>
         <div id="scanGuide">
           <h2>Как узнать цену</h2>
           <ol><li>В инвентаре выберите предмет, чтобы появились характеристики.</li>
           <li>Наведите камеру на текст и держите телефон ровно. Цена появится поверх видео.</li>
-          <li>Сверьте лигу и свойства с объявлениями перед продажей.</li></ol>
+          <li>Нажмите на цену или «Аналоги», чтобы закрепить предмет и сравнить объявления.</li></ol>
         </div>
         <details id="scanEdit">
           <summary>Исправить распознанный текст</summary>
           <textarea id="scanText" rows="7" maxlength="6000" aria-label="Описание предмета" placeholder="Название, база и характеристики с новой строки"></textarea>
           <button id="scanCheck">Проверить предмет</button>
+        </details>
+        <details id="scanLog">
+          <summary>Журнал распознавания</summary>
+          <p class="scanNote">Последние события на этом устройстве. Кадры и текст в журнал не попадают.</p>
+          <pre id="scanEvents"></pre>
+          <button id="scanRefresh">Обновить журнал</button>
         </details>
       </div>
     </div>
@@ -527,6 +538,25 @@
     <div id="body"></div>
   </dialog>
   <dialog id="buildPicker" aria-labelledby="bpTitle"></dialog>
+  <dialog id="scanMarket" aria-labelledby="scanMarketTitle">
+    <div class="scanMarketHead">
+      <h2 id="scanMarketTitle">Аналоги на рынке</h2>
+      <button id="scanDismiss" aria-label="Закрыть сравнение" autofocus>×</button>
+    </div>
+    <div id="scanMarketScroll">
+      <div id="scanSelection"></div>
+      <a id="scanOffers" target="_blank" rel="noopener noreferrer">Объявления на PoE Trade ↗</a>
+      <a id="scanSimilar" target="_blank" rel="noopener noreferrer" hidden>
+        С такими свойствами или лучше ↗
+        <small id="scanThresholds"></small>
+      </a>
+      <p id="scanSource"></p>
+      <div id="scanMatches" aria-live="polite"></div>
+    </div>
+    <div class="scanMarketFoot">
+      <button id="scanContinue" class="gold">Сканировать дальше</button>
+    </div>
+  </dialog>
   <div id="toast" hidden></div>
   <script src="assets/tree.js"></script>
   <script src="assets/build-level.js"></script>

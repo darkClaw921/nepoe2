@@ -2012,15 +2012,20 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
   color: var(--gold);
 }
 #scanPrompt span { max-width: 270px; color: #c4c5ce; }
-#scanStatus { margin: 12px 0; }
-.scanActions button { flex: 1; height: 45px; padding: 0 6px; }
+#scanStatus { margin: 10px 0; min-height: 3em; }
+.scanActions { margin-top: 12px; gap: 6px; }
+.scanActions button { flex: 1; height: 46px; padding: 0 4px; }
+#scanStart { flex: 1.25; }
+#scanPin[aria-pressed="true"] { border-color: var(--gold); color: var(--gold); }
 .scanNote, #scanQuote small { color: var(--muted); font-size: 13px; }
 .scanReport { margin-top: 52px; overflow-wrap: anywhere; }
 #scanGuide ol { padding-left: 22px; line-height: 1.6; }
 #scanGuide li { padding: 4px 0 6px 6px; }
 #scanGuide li::marker, #scanEdit summary { color: var(--gold); }
-#scanEdit { border-top: 1px solid var(--line); margin-top: 18px; }
-#scanEdit summary { padding: 13px 0; cursor: pointer; }
+#scanEdit, #scanLog { border-top: 1px solid var(--line); margin-top: 18px; }
+#scanLog { margin-top: 0; color: var(--muted); }
+#scanEdit summary, #scanLog summary { padding: 13px 0; cursor: pointer; }
+#scanEvents { font-size: 12px; white-space: pre-wrap; }
 #scanText {
   display: block;
   width: 100%;
@@ -2033,7 +2038,7 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
   border: 1px solid var(--line);
 }
 #scanTitle { border-bottom: 1px solid #594a34; padding-bottom: 10px; }
-#scanTitle .bp-icon {
+#scanTitle .bp-icon, #scanMarket .bp-icon {
   width: 56px;
   height: 56px;
   flex: none;
@@ -2044,7 +2049,8 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
 #scanQuote { padding: 12px 0 4px; }
 #scanQuote b { display: block; font-size: 21px; color: #a5debe; }
 #scanQuote small { display: block; margin-top: 4px; }
-#scanTrade { display: inline-block; padding: 7px 0; color: var(--gold); }
+.scanLinks { display: flex; align-items: center; gap: 16px; margin: 7px 0; }
+#scanTrade, #scanOffers { display: inline-block; padding: 10px 0; color: var(--gold); }
 #scanStats { color: #b9c4ff; white-space: pre-line; font-size: 15px; }
 #scanStats p { margin: 7px 0; }
 #scanStats details { margin-top: 10px; color: var(--muted); }
@@ -2055,11 +2061,17 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
   .scanReport { margin-top: 16px; }
   #scanner :is(h1, h2) { font-size: 21px; }
   #scanLeague { font-size: 13px; max-width: 56%; }
-
+  .scanActions button { font-size: clamp(12px, 3.6vw, 14px); }
 }
 #scanOverlay {
   position: absolute;
   inset: auto 0 0;
+  width: 100%;
+  height: auto;
+  min-height: 62px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
   z-index: 1;
   display: flex;
   align-items: center;
@@ -2072,9 +2084,50 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
   color: var(--gold);
 }
 #scanPrice { color: #b5f3ce; text-align: right; font: bold 21px Arial; }
-#scanOverlay div { flex: none; max-width: 51%; text-align: right; }
+#scanOverlay > span:last-child { flex: none; max-width: 51%; text-align: right; }
 #scanner small { border: none; padding: 0; }
 #scanAsk { display: block; font: 13px/1.4 Arial; color: #edeae3; }
 @media (max-width: 760px) and (orientation: portrait) {
-  #scanFrame { aspect-ratio: 4/5; }
+  #scanFrame { aspect-ratio: 4/5; max-height: max(255px, 100dvh - 243px); }
+}
+#scanMarket {
+  width: min(520px, 96vw);
+  max-width: 96vw;
+  max-height: 92dvh;
+  padding: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+#scanMarket[open] { display: flex; flex-direction: column; }
+.scanMarketHead, .scanMarketFoot { flex: none; padding: 10px 16px; }
+.scanMarketHead { display: flex; align-items: center; border-bottom: 1px solid #594a34; }
+.scanMarketHead h2 { flex: 1; margin: 0; }
+#scanDismiss { width: 44px; height: 44px; margin-right: -8px; font-size: 25px; background: none; border: none; }
+#scanMarketScroll { overflow: auto; overscroll-behavior: contain; padding: 14px 16px; }
+#scanSelection { color: #f4a366; font: 19px Georgia; }
+#scanSimilar { display: block; color: var(--gold); padding: 4px 0 12px; text-decoration: none; }
+#scanSimilar:hover { text-decoration: underline; }
+#scanMarket #scanThresholds { color: #b9c4ff; }
+#scanSource, #scanMarket small { color: var(--muted); font: 13px/1.4 Arial; }
+#scanSource { margin: 0; }
+#scanMarket small { display: block; border: 0; padding: 0; }
+#scanMatches h3 { margin: 16px 0 0; font: 17px Georgia; color: var(--gold); }
+#scanMatches a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 0;
+  line-height: 1.4;
+  color: #edeae3;
+  text-decoration: none;
+  border-bottom: 1px solid var(--line);
+}
+#scanMatches a:hover, #scanMatches a:focus-visible { background: #242735; }
+#scanMatches .bp-icon { width: 36px; height: 36px; }
+#scanMatches b { margin-left: auto; flex: none; text-align: right; color: #b5f3ce; font-size: 16px; }
+.scanMarketFoot { border-top: 1px solid #594a34; }
+#scanContinue { width: 100%; height: 44px; }
+@media (max-width: 355px) {
+  #scanMarketScroll { padding-inline: 10px; }
+  #scanMatches .bp-icon { display: none; }
 }

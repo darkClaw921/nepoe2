@@ -9,14 +9,20 @@
     quote = by("scanQuote"),
     frame = by("scanFrame"),
     overlay = by("scanOverlay"),
-    result = by("scanResult");
+    result = by("scanResult"),
+    pin = by("scanPin"),
+    compare = by("scanCompare"),
+    panel = by("scanMarket"),
+    matches = by("scanMatches");
   const { e, icon, name } = BuildUI;
   const normalize = (s) =>
     BuildKit.normal(s)
       .replace(/[^а-яa-z0-9]+/g, " ")
       .trim();
   const entries = [],
-    prices = new Map();
+    prices = new Map(),
+    baseNames = new Map(),
+    uniqueNames = new Map();
   for (const option of by("filters").elements.league.options)
     league.add(option.cloneNode(true));
   const saved = read("scan-league");
@@ -33,6 +39,8 @@
         }
       }
     }
+    for (const base of Object.values(bases)) baseNames.set(base.en, base);
+    for (const item of Object.values(uniques)) uniqueNames.set(item.en, item);
     add(uniques, "unique");
     add(bases, "base");
     add(
@@ -87,10 +95,24 @@
     );
     if (!unique && !baseHit && !currency) return;
     const hit = unique || currency || baseHit;
-    const base = unique ? db.bases[unique.item.base] : hit.item;
+    let base = unique ? db.bases[unique.item.base] : hit.item;
     if (!base) return;
+    // The catalog has the normal and Runeforged bases. A Runemastered
+    // prefix must not fall through to a substring match on the cheaper base.
+    const mastered =
+      baseHit &&
+      baseHit.item.type === base.type &&
+      /рунномастерск|runemastered|рунного мастера/i.test(rows[baseHit.index]);
+    if (mastered) {
+      base = {
+        ...baseHit.item,
+        en: "Runemastered " + baseHit.item.en,
+        ru: name(baseHit.item) + " (Runemastered)",
+      };
+    }
     const exactBase =
       !unique ||
+      !!mastered ||
       (baseHit?.item.en === base.en &&
         !/руннокован|runeforged|runemastered|рунного мастера/i.test(
           rows[baseHit.index],
@@ -139,9 +161,12 @@
     };
   }
 
+  function sameItem(a, b) {
+    return a?.item === b.item && a.base.en === b.base.en;
+  }
+
   function category({ kind, base }) {
     if (kind === "currency") return "Currency";
-    if (kind !== "unique") return null;
     if (["Belt", "Amulet", "Ring"].includes(base.type))
       return "UniqueAccessories";
     if (["Flask", "Charm", "Jewel"].includes(base.type))
@@ -160,29 +185,147 @@
       return "UniqueArmours";
     return "UniqueWeapons";
   }
-  function tradeLink(found) {
+  // Trade's "similar items" link carries the query itself, gzip + base64url.
+  // Prepare the href before the tap so opening it works on mobile browsers.
+  async function tradeLink(link, type, item, corrupted, filters = []) {
     const query = {
       status: { option: "securable" },
-      type: found.base.en,
-      stats: [{ type: "and", filters: [] }],
+      stats: [{ type: "and", filters }],
     };
-    if (found.kind === "unique") {
-      query.name = found.item.en;
-      if (!found.exactBase) delete query.type;
-    }
-    return (
-      "https://www.pathofexile.com/trade2/search/poe2/" +
-      encodeURIComponent(league.value) +
+    if (type) query.type = type;
+    if (item) query.name = item;
+    if (corrupted != null)
+      query.filters = {
+        misc_filters: { filters: { corrupted: { option: String(corrupted) } } },
+      };
+    const url =
+      "https://pathofexile2.com/trade/search/poe2/" +
+      encodeURIComponent(league.value);
+    const fallback =
+      url +
       "?q=" +
-      encodeURIComponent(JSON.stringify({ query, sort: { price: "asc" } }))
+      encodeURIComponent(JSON.stringify({ query, sort: { price: "asc" } }));
+    link.href = fallback;
+    try {
+      const blob = new Blob([JSON.stringify(query)]);
+      const stream = blob.stream().pipeThrough(new CompressionStream("gzip"));
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+      const code = btoa(String.fromCharCode(...bytes))
+        .replaceAll("+", "-")
+        .replaceAll("/", "_")
+        .replace(/=+$/, "");
+      if (link.getAttribute("href") === fallback) link.href = url + "/" + code;
+    } catch {
+      // Leave a plain query link on browsers without streaming compression.
+    }
+  }
+  function itemLink(link, found, filters) {
+    tradeLink(
+      link,
+      found.exactBase ? found.base.en : null,
+      found.kind === "unique" ? found.item.en : null,
+      found.kind === "currency" ? null : found.corrupted,
+      filters,
     );
+  }
+
+  // Only send numeric thresholds for complete, recognised trade stats when
+  // the user follows the optional "or better" link. No free-form OCR text.
+  const tradeStats = [
+    ["total_life", /^(?:к максимуму здоровья|to maximum life)$/],
+    ["total_mana", /^(?:к максимуму маны|to maximum mana)$/],
+    ["total_strength", /^(?:к силе|to strength)$/],
+    ["total_dexterity", /^(?:к ловкости|to dexterity)$/],
+    ["total_intelligence", /^(?:к интеллекту|to intelligence)$/],
+    ["total_all_attributes", /^(?:ко всем характеристикам|to all attributes)$/],
+    [
+      "total_fire_resistance",
+      /^% (?:к сопротивлению огню|to fire resistance)$/,
+    ],
+    [
+      "total_cold_resistance",
+      /^% (?:к сопротивлению холоду|to cold resistance)$/,
+    ],
+    [
+      "total_lightning_resistance",
+      /^% (?:к сопротивлению молнии|to lightning resistance)$/,
+    ],
+    [
+      "total_chaos_resistance",
+      /^% (?:к сопротивлению хаосу|to chaos resistance)$/,
+    ],
+    [
+      "total_all_elemental_resistances",
+      /^% (?:к сопротивлению всем стихиям|to all elemental resistances)$/,
+    ],
+    [
+      "increased_movement_speed",
+      /^% (?:увеличение скорости передвижения|increased movement speed)$/,
+    ],
+  ];
+  function similarLink(found) {
+    const link = by("scanSimilar"),
+      stats = new Map();
+    for (const line of found.stats) {
+      const hit = /^\+?(\d{1,3})(%?\s+.+)$/.exec(line);
+      if (!hit || !Number(hit[1])) continue;
+      const stat = hit[2].toLowerCase().trim().replace(/\s+/g, " ");
+      const entry = tradeStats.find(([, pattern]) => pattern.test(stat));
+      if (!entry) continue;
+      const id = "pseudo.pseudo_" + entry[0],
+        min = Number(hit[1]);
+      if (!stats.has(id) || min > stats.get(id).min)
+        stats.set(id, { min, line });
+    }
+    link.hidden = !stats.size || found.kind === "currency";
+    if (link.hidden) return;
+    by("scanThresholds").textContent = [...stats.values()]
+      .map((x) => x.line)
+      .join(" · ");
+    itemLink(
+      link,
+      found,
+      [...stats].map(([id, { min }]) => ({ id, value: { min } })),
+    );
+  }
+
+  function money(data, row) {
+    let unit = data.primary,
+      value = row.value;
+    if (
+      (value < 1 || row.name === "Divine Orb") &&
+      data.rates.exalted &&
+      row.name !== "Exalted Orb"
+    ) {
+      value *= data.rates.exalted;
+      unit = "exalted";
+    }
+    const label =
+      { divine: "div", exalted: "ex", chaos: "chaos" }[unit] || unit;
+    const amount =
+      value.toLocaleString("ru-RU", {
+        maximumSignificantDigits: value < 1 ? 2 : 3,
+      }) +
+      " " +
+      label;
+    return { amount, unit, value };
+  }
+  function checkedAt(data) {
+    return new Date(data.checked * 1000).toLocaleString("ru-RU", {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
   async function market(kind) {
     const url = "/prices/" + encodeURIComponent(league.value) + "/" + kind;
     const cached = prices.get(url);
     if (cached && Date.now() < cached.until) return cached.promise;
+    const began = performance.now();
     const promise = fetch(url, { signal: AbortSignal.timeout(12000) }).then(
       async (r) => {
+        record("Котировки · HTTP " + r.status, performance.now() - began);
         if (!r.ok) throw Error();
         return r.json();
       },
@@ -191,7 +334,7 @@
     try {
       return await promise;
     } catch (err) {
-      prices.delete(url);
+      if (prices.get(url)?.promise === promise) prices.delete(url);
       throw err;
     }
   }
@@ -201,8 +344,8 @@
     const id = ++request,
       found = current;
     if (!found) return;
-    const kind = category(found);
-    by("scanTrade").href = tradeLink(found);
+    const kind = found.kind === "base" ? null : category(found);
+    itemLink(by("scanTrade"), found);
     by("scanAsk").textContent = "";
     function message(short, detail) {
       by("scanPrice").textContent = short;
@@ -236,24 +379,7 @@
           "Нет оценки",
           "Нет однозначной цены для этого варианта в выбранной лиге.",
         );
-      let unit = data.primary,
-        value = row.value;
-      if (
-        (value < 1 || found.item.en === "Divine Orb") &&
-        data.rates.exalted &&
-        found.item.en !== "Exalted Orb"
-      ) {
-        value *= data.rates.exalted;
-        unit = "exalted";
-      }
-      const label =
-        { divine: "div", exalted: "ex", chaos: "chaos" }[unit] || unit;
-      const amount =
-        value.toLocaleString("ru-RU", {
-          maximumSignificantDigits: value < 1 ? 2 : 3,
-        }) +
-        " " +
-        label;
+      const { amount, value, unit } = money(data, row);
       const ask =
         kind !== "Currency" &&
         row.listings >= 10 &&
@@ -268,12 +394,7 @@
         "Можно выставить за",
         "Выставить за",
       );
-      const checked = new Date(data.checked * 1000).toLocaleString("ru-RU", {
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      const checked = checkedAt(data);
       const detail =
         kind === "Currency"
           ? "Биржевой курс за единицу"
@@ -290,11 +411,13 @@
         e(checked) +
         "</small>";
     } catch {
-      if (id === request)
+      if (id === request) {
+        record("Не удалось получить цену");
         message(
           "Нет данных",
           "Не удалось получить цены. Проверьте объявления вручную.",
         );
+      }
     }
   }
   league.onchange = () => {
@@ -302,9 +425,168 @@
     estimate();
   };
 
+  function comparisons(found, data) {
+    const groups = [
+      ["Этот предмет", []],
+      ["Другие варианты", []],
+      ["Уникальные на той же базе", []],
+      ["Другие предметы того же типа", []],
+    ];
+    for (const row of data.lines) {
+      if (!(row.listings > 0 && row.value > 0 && row.base)) continue;
+      const sameName = found.kind === "unique" && row.name === found.item.en;
+      const sameBase = row.base === found.base.en;
+      const base = baseNames.get(row.base);
+      const sameType =
+        (base || baseNames.get(row.base.replace(/^Runemastered /, "")))
+          ?.type === found.base.type;
+      if (!sameName && !sameBase && !sameType) continue;
+      const exact =
+        sameName &&
+        sameBase &&
+        found.exactBase &&
+        row.corrupted === found.corrupted &&
+        !row.variant;
+      const group = exact ? 0 : sameName ? 1 : sameBase ? 2 : 3;
+      groups[group][1].push({ row, base, item: uniqueNames.get(row.name) });
+    }
+    for (const [index, [title, rows]] of groups.entries()) {
+      if (!rows.length) continue;
+      const heading = document.createElement("h3");
+      heading.textContent = title;
+      matches.append(heading);
+      // Prefer liquid alternatives. Never use their prices for the scanned item.
+      if (index === 3) rows.sort((a, b) => b.row.listings - a.row.listings);
+      const shown = index === 3 ? rows.slice(0, 8) : rows;
+      shown.sort((a, b) => a.row.value - b.row.value);
+      for (const { row, item, base } of shown) {
+        const a = document.createElement("a");
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        const variant = [
+          name(base) || row.base,
+          row.variant,
+          row.corrupted && "Осквернено",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        a.innerHTML =
+          (item?.icon != null ? icon(item) : "") +
+          "<span>" +
+          e(name(item) || row.name) +
+          "<small>" +
+          e(variant) +
+          "</small></span>" +
+          "<b>≈ " +
+          e(money(data, row).amount) +
+          " ↗<small>" +
+          e(row.listings.toLocaleString("ru-RU")) +
+          " объявл.</small></b>";
+        tradeLink(a, row.base, row.name, row.corrupted);
+        matches.append(a);
+      }
+    }
+    if (!matches.children.length)
+      matches.textContent =
+        "В этой лиге подходящих котировок нет. Проверьте объявления на PoE Trade.";
+  }
+
+  let comparison = 0;
+  async function compareMarket() {
+    if (!current) return;
+    hold();
+    const found = current,
+      id = ++comparison,
+      source = by("scanSource");
+    by("scanSelection").textContent =
+      name(found.item) +
+      (found.kind === "unique" && found.exactBase
+        ? " · " + name(found.base)
+        : "");
+    itemLink(by("scanOffers"), found);
+    similarLink(found);
+    by("scanOffers").textContent =
+      found.kind === "base"
+        ? "Объявления на этой базе ↗"
+        : "Объявления на PoE Trade ↗";
+    source.textContent = league.value;
+    matches.textContent = "Загружаю цены…";
+    if (!panel.open) panel.showModal();
+    by("scanMarketScroll").scrollTop = 0;
+    record("Открыто сравнение");
+    if (location.protocol === "file:") {
+      matches.textContent = "Для сравнения цен откройте сканер на сайте.";
+      return;
+    }
+    try {
+      const data = await market(category(found));
+      if (id !== comparison || found !== current || !panel.open) return;
+      source.textContent =
+        "poe.ninja · " + league.value + " · " + checkedAt(data);
+      matches.replaceChildren();
+      if (found.kind === "currency") {
+        const row = data.lines.find(
+          (r) => r.name === found.item.en && r.value > 0,
+        );
+        matches.textContent = row
+          ? "Курс за единицу ≈ " + money(data, row).amount
+          : "Для этой валюты нет курса.";
+      } else {
+        const hint =
+          found.kind === "base"
+            ? "Для редких вещей сравните свойства на PoE Trade. Ниже цены уникальных предметов."
+            : "Цены по группам объявлений. Нажмите на строку, чтобы открыть лоты на PoE Trade.";
+        source.append(document.createElement("br"), hint);
+        comparisons(found, data);
+      }
+    } catch {
+      if (id !== comparison || !panel.open) return;
+      record("Ошибка загрузки аналогов");
+      matches.textContent =
+        "Котировки недоступны. Откройте объявления на PoE Trade.";
+    }
+  }
+  by("scanDismiss").onclick = () => panel.close();
+  by("scanContinue").onclick = () => {
+    panel.close();
+    if (stream) release();
+    else open();
+  };
+  compare.onclick = overlay.onclick = by("scanRelated").onclick = compareMarket;
+
+  // Bounded, in-memory events only. No recognised text, images or identifiers.
+  const events = [];
+  function record(event, duration) {
+    const ms = Math.round(performance.now());
+    events.push({
+      ms,
+      event,
+      duration: duration == null ? null : Math.round(duration),
+    });
+    if (events.length > 80) events.shift();
+  }
+  function refreshLog() {
+    by("scanEvents").textContent =
+      events
+        .slice(-14)
+        .map(
+          (r) =>
+            (r.ms / 1000).toFixed(1) +
+            " с  " +
+            r.event +
+            (r.duration == null ? "" : " · " + r.duration + " мс"),
+        )
+        .join("\n") || "Событий пока нет.";
+  }
+  by("scanLog").ontoggle = by("scanRefresh").onclick = refreshLog;
+
   function clear() {
     text.setCustomValidity("");
     current = null;
+    comparison++;
+    if (panel.open) panel.close();
+    matches.replaceChildren();
+    compare.disabled = pin.disabled = true;
     request++;
     result.hidden = overlay.hidden = true;
     by("scanName").textContent =
@@ -316,7 +598,12 @@
     text.value = "";
   }
   function show(found, raw, refresh = true) {
+    const expanded =
+      sameItem(current, found) &&
+      by("scanStats").querySelector("details")?.open;
     current = found;
+    compare.disabled = false;
+    pin.disabled = !stream;
     text.value = raw;
     result.hidden = overlay.hidden = false;
     by("scanGuide").hidden = true;
@@ -346,6 +633,7 @@
     }
     if (unique && found.item.explicitRu) {
       const details = document.createElement("details");
+      details.open = !!expanded;
       details.innerHTML =
         "<summary>Свойства по каталогу</summary>" + e(found.item.explicitRu);
       stats.append(details);
@@ -423,20 +711,27 @@
   }
   // A changed item can occupy only a few rows of an otherwise black panel.
   // Compare the strongest differences, tolerating small handheld translations.
+  const shifts = [0, -1, 1, -2, 2, -3, 3, -4, 4, -5, 5, -6, 6];
   function changed(a, b) {
-    for (let dy = -3; dy <= 3; dy++)
-      for (let dx = -3; dx <= 3; dx++) {
-        let pixels = 0,
-          bright = 0;
+    let bright = 0;
+    for (let y = 12; y < 84; y++)
+      for (let i = (y * 128 + 28) * 4; i < (y * 128 + 100) * 4; i += 4)
+        if (a[i] + a[i + 1] > 160) bright++;
+    const limit = Math.max(58, bright * 0.32);
+    for (const dy of shifts)
+      shift: for (const dx of shifts) {
+        let pixels = 0;
         for (let y = 12; y < 84; y++)
           for (let x = 28; x < 100; x++) {
             const i = (y * 128 + x) * 4,
               j = i + (dy * 128 + dx) * 4;
-            if (a[i] + a[i + 1] > 160) bright++;
-            if (Math.abs(a[i] - b[j]) + Math.abs(a[i + 1] - b[j + 1]) > 100)
-              pixels++;
+            if (
+              Math.abs(a[i] - b[j]) + Math.abs(a[i + 1] - b[j + 1]) > 100 &&
+              ++pixels >= limit
+            )
+              continue shift;
           }
-        if (pixels < Math.max(58, bright * 0.32)) return false;
+        return false;
       }
     return true;
   }
@@ -620,8 +915,53 @@
     busy = false,
     stable = 0,
     last = 0;
+  let pinned = false,
+    revision = 0,
+    driftSince = 0,
+    candidate = null;
+  function setPinned(value) {
+    pinned = value;
+    revision++;
+    candidate = null;
+    pin.setAttribute("aria-pressed", String(value));
+    pin.textContent = value ? "Продолжить" : "Закрепить";
+  }
+  function hold() {
+    if (!stream || !current || pinned) return;
+    setPinned(true);
+    overlay.hidden = false;
+    status.textContent =
+      "Предмет закреплён. Нажмите «Продолжить» для сканирования.";
+    record("Предмет закреплён");
+  }
+  function release() {
+    setPinned(false);
+    previous = null;
+    last = stable = driftSince = 0;
+    root.scrollTop = 0;
+    status.textContent = aim;
+    record("Сканирование продолжено");
+  }
+  pin.onclick = () => (pinned ? release() : hold());
+  // Freeze on touch-down, before a pending recognition can replace a tapped link.
+  for (const node of [result, compare, overlay]) {
+    node.addEventListener("pointerdown", hold);
+  }
+  result.addEventListener("focusin", hold);
+  root.addEventListener("scroll", () => {
+    if (
+      root.scrollTop > 64 &&
+      result.getBoundingClientRect().top < innerHeight - 100
+    )
+      hold();
+  });
+
   function stop() {
+    if (stream) record("Камера выключена");
     session++;
+    setPinned(false);
+    driftSince = 0;
+    pin.disabled = overlay.hidden = true;
     opening = false;
     resume?.reject(Error());
     resume = null;
@@ -648,101 +988,165 @@
     by("scanEdit").open = false;
   }
   const aim = "Наведите рамку на название и свойства предмета.";
+  // Keep the report while the camera looks elsewhere. Only a positive reading
+  // may replace it. A partial base must not erase a recognised unique title.
+  function accept(found, raw, shot, elapsed) {
+    const same = sameItem(current, found);
+    if (same && current.exactBase && !found.exactBase) return false;
+    if (!same && current && (!found.exactBase || found.kind === "base")) {
+      if (
+        current.kind === "unique" &&
+        current.base.en === found.base.en &&
+        !overlay.hidden
+      )
+        return false;
+      if (!sameItem(candidate, found)) {
+        candidate = found;
+        return false;
+      }
+    }
+    const recovered = overlay.hidden;
+    reference = shot;
+    driftSince = 0;
+    candidate = null;
+    overlay.hidden = false;
+    if (!same || (found.exactBase && !current.exactBase)) {
+      record("Предмет распознан", elapsed);
+      show(found, raw);
+      status.textContent = found.exactBase
+        ? nextItem
+        : "Держите обе строки названия в рамке.";
+    } else {
+      // A second rare on the same base can have different modifiers.
+      if (
+        found.stats.length &&
+        (recovered ||
+          !current.stats.length ||
+          current.corrupted !== found.corrupted)
+      )
+        show(found, raw, current.corrupted !== found.corrupted);
+      if (recovered) {
+        record("Предмет снова в кадре", elapsed);
+        status.textContent = nextItem;
+      }
+    }
+    return true;
+  }
+
   // Keep the title reader available while a slower pass reads modifiers.
   // At most one detail job can run. Obsolete frames never queue behind it.
   let detailEngine,
     detailBusy = false;
-  const nextItem = "Наведите камеру на следующий предмет.";
-  async function details(id, shot, box, heading, item) {
+  const nextItem =
+    "Нажмите «Аналоги» или наведите камеру на следующий предмет.";
+  async function details(id, shot, box, heading) {
     if (detailBusy) return;
+    const item = current,
+      rev = revision,
+      began = performance.now();
+    const stale = () => id !== session || rev !== revision || item !== current;
     detailBusy = true;
     try {
       detailEngine ??= ocr();
       const reader = await bounded(detailEngine, 30000);
-      if (id !== session || item !== current || changed(shot, sample())) return;
+      if (stale() || changed(shot, sample())) return;
       const image = box ? readRegion(box, false) : prepare();
       const { data } = await bounded(reader.recognize(image), 15000);
-      if (id !== session || item !== current || changed(shot, sample())) return;
+      if (stale() || changed(shot, sample())) return;
       const raw = heading + "\n" + data.text;
       const found = identify(raw);
-      if (item) {
-        if (found?.item !== item.item) return;
-        show(found, raw, item.corrupted !== found.corrupted);
+      const elapsed = performance.now() - began;
+      if (box) {
+        if (!sameItem(found, item) || !found.exactBase) return;
+        if (found.stats.length) {
+          record("Прочитаны свойства", elapsed);
+          show(found, raw, item.corrupted !== found.corrupted);
+        }
+        status.textContent = nextItem;
       } else if (
         found &&
         (found.stats.length ||
           found.kind === "currency" ||
           (found.kind === "unique" && found.exactBase))
       ) {
-        reference = shot;
-        show(found, raw);
-      } else {
-        status.textContent = "Поднесите телефон ближе и держите ровно.";
-        return;
+        accept(found, raw, shot, elapsed);
+      } else if (!current && status.textContent !== adjust) {
+        record("Нет совпадения", elapsed);
+        status.textContent = adjust;
       }
-      status.textContent = found.exactBase
-        ? nextItem
-        : "Держите обе строки названия в рамке.";
     } catch {
-      if (id === session && current === item)
+      if (!stale()) {
+        record("Ошибка чтения свойств");
         status.textContent =
           "Не удалось прочитать свойства. Наведите камеру ещё раз.";
+      }
     } finally {
       if (id === session) detailBusy = false;
     }
   }
+  const adjust = "Поднесите телефон ближе и держите ровно.";
   async function tick(id, worker) {
-    if (id !== session || video.readyState < 2 || !frame.clientWidth) return;
+    if (id !== session || pinned || video.readyState < 2 || !frame.clientWidth)
+      return;
     const now = performance.now(),
-      shot = sample();
+      shot = sample(),
+      rev = revision;
     const movement = difference(previous, shot);
     previous = shot;
     if (movement > 26) stable = 0;
     else stable++;
+
+    // A single blurred frame used to clear the entire result. Instead, retry
+    // the fast title pass immediately and hide only a persistently stale label.
     if (reference && changed(reference, shot)) {
-      reference = null;
-      last = 0;
-      clear();
-      status.textContent = aim;
-    }
-    if (
-      busy ||
-      !stable ||
-      (last && now - last < (current?.exactBase ? 850 : 120))
-    )
+      if (!driftSince) {
+        driftSince = now;
+        last = 0;
+      }
+      if (!overlay.hidden && now - driftSince >= 1250) {
+        overlay.hidden = true;
+        record("Предмет вне кадра");
+        status.textContent = "Ищу предмет. Последняя карточка доступна ниже.";
+      }
+    } else driftSince = 0;
+    const tracking = current?.exactBase && !driftSince && !overlay.hidden;
+    if (busy || (last && now - last < (tracking ? 850 : stable ? 120 : 260)))
       return;
     busy = true;
     last = now;
     try {
       const box = titleRegion();
       if (box) {
-        if (!current) status.textContent = "Читаю название…";
         const { data } = await bounded(
           worker.recognize(readRegion(box, true)),
           6000,
         );
-        if (id !== session || changed(shot, sample())) return;
+        if (id !== session || rev !== revision) return;
         const found = identify(data.text);
         if (found?.kind === "unique" && found.exactBase) {
-          reference = shot;
-          if (current?.item !== found.item || !current.exactBase) {
-            show(found, data.text);
-            status.textContent = "Читаю характеристики…";
-          }
-          if (!current.stats.length) details(id, shot, box, data.text, current);
+          if (
+            (!sameItem(current, found) || overlay.hidden) &&
+            changed(shot, sample())
+          )
+            return;
+          const readStats =
+            !sameItem(current, found) ||
+            !current.stats.length ||
+            !current.exactBase ||
+            overlay.hidden;
+          if (
+            accept(found, data.text, shot, performance.now() - now) &&
+            readStats
+          )
+            details(id, shot, box, data.text);
           return;
         }
       }
-      if (stable >= 3 && !detailBusy && (!current || !current.exactBase)) {
-        if (current) {
-          clear();
-          reference = null;
-        }
-        details(id, shot, null, "", null);
-      }
+      if (stable >= 3 && !tracking && !detailBusy) details(id, shot, null, "");
     } catch {
-      if (id !== session) return;
-      close();
+      if (id !== session || rev !== revision) return;
+      record("Ошибка чтения кадра");
+      stop();
       status.textContent =
         "Не удалось прочитать кадр. Включите камеру ещё раз.";
     } finally {
@@ -785,7 +1189,7 @@
       stream = acquired;
       stream.getVideoTracks()[0].onended = () => {
         if (id !== session) return;
-        close();
+        stop();
         status.textContent = "Камера отключена. Включите её, чтобы продолжить.";
       };
       video.muted = true;
@@ -810,6 +1214,7 @@
       const [worker] = await ready;
       if (id !== session) return;
       status.textContent = aim;
+      record("Камера готова");
       tick(id, worker);
       timer = setInterval(() => tick(id, worker), 90);
     } catch (err) {
@@ -868,8 +1273,8 @@
     }
   };
   function suspend() {
-    if (!root.hidden) {
-      close();
+    if (!root.hidden && (stream || opening)) {
+      stop();
       status.textContent = "Камера выключена. Включите её, чтобы продолжить.";
     }
   }
@@ -877,5 +1282,9 @@
     if (document.hidden) suspend();
   });
   window.addEventListener("pagehide", suspend);
-  window.ItemScanner = { open, close };
+  window.ItemScanner = {
+    open,
+    close,
+    diagnostics: () => events.map((r) => ({ ...r })),
+  };
 })();
