@@ -159,7 +159,10 @@
       type: found.base.en,
       stats: [{ type: "and", filters: [] }],
     };
-    if (found.kind === "unique") query.name = found.item.en;
+    if (found.kind === "unique") {
+      query.name = found.item.en;
+      if (!found.exactBase) delete query.type;
+    }
     return (
       "https://www.pathofexile.com/trade2/search/poe2/" +
       encodeURIComponent(league.value) +
@@ -321,6 +324,12 @@
       "</h2>" +
       e(unique ? name(found.base) : found.item.en) +
       "</div>";
+    if (window.inlineAssets?.["build-items"]) {
+      const sprite = by("scanTitle").querySelector(".bp-icon");
+      if (sprite)
+        sprite.style.backgroundImage =
+          "url(" + window.inlineAssets["build-items"] + ")";
+    }
     const stats = by("scanStats");
     stats.replaceChildren();
     for (const line of found.stats) {
@@ -489,7 +498,7 @@
     // Bright coloured letters on a dark tooltip, including blue modifiers.
     for (let i = 0; i < d.length; i += 4) {
       const light = Math.max(d[i], d[i + 1], d[i + 2]);
-      d[i] = d[i + 1] = d[i + 2] = (200 - light) * 3;
+      d[i] = d[i + 1] = d[i + 2] = (190 - light) * 5;
     }
     ctx.putImageData(image, 0, 0);
     if (box) {
@@ -507,6 +516,7 @@
   }
 
   let resume,
+    opening = false,
     stream,
     session = 0,
     timer,
@@ -517,12 +527,15 @@
     last = 0;
   function stop() {
     session++;
+    opening = false;
     resume?.reject(Error());
     resume = null;
     clearInterval(timer);
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
     video.srcObject = null;
+    canvas.width = 0;
+    tiny.clearRect(0, 0, thumb.width, thumb.height);
     previous = reference = null;
     busy = false;
     last = stable = 0;
@@ -611,6 +624,7 @@
         "Для камеры откройте https://nepoe2.ru/?tab=scan или localhost.";
       return;
     }
+    opening = true;
     start.classList.remove("gold");
     start.textContent = "Выключить камеру";
     status.textContent = "Разрешите доступ к задней камере.";
@@ -627,6 +641,7 @@
         acquired.getTracks().forEach((t) => t.stop());
         return;
       }
+      opening = false;
       stream = acquired;
       stream.getVideoTracks()[0].onended = () => {
         if (id !== session) return;
@@ -674,7 +689,7 @@
       const { resolve, reject } = resume;
       resume = null;
       video.play().then(resolve, reject);
-    } else if (stream || start.textContent === "Выключить камеру") {
+    } else if (stream || opening) {
       stop();
       overlay.hidden = true;
       status.textContent = "Камера выключена.";

@@ -35,6 +35,9 @@ locks = {(league, kind): Lock() for league in LEAGUES for kind in TYPES}
 
 
 def compact(data, kind):
+    # Some leagues have no indexed listings and return only {"lines":[]}.
+    if data["lines"] == []:
+        return dict(primary=None, rates={}, lines=[])
     core = data["core"]
     names = {item["id"]: item["name"] for item in data.get("items", [])}
     lines = []

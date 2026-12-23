@@ -72,6 +72,9 @@ class PriceTests(unittest.TestCase):
             now.return_value += 7201
             self.assertEqual(prices.get_prices(path)[1], 503)
 
+    def test_empty_league(self):
+        self.assertEqual(prices.compact({"lines": []}, "UniqueArmours")["lines"], [])
+
     def test_currency(self):
         data = prices.compact(
             {

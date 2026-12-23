@@ -2072,7 +2072,8 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
   color: var(--gold);
 }
 #scanPrice { color: #b5f3ce; text-align: right; font: bold 21px Arial; }
-#scanOverlay div { flex: none; text-align: right; }
+#scanOverlay div { flex: none; max-width: 51%; text-align: right; }
+#scanner small { border: none; padding: 0; }
 #scanAsk { display: block; font: 13px/1.4 Arial; color: #edeae3; }
 @media (max-width: 760px) and (orientation: portrait) {
   #scanFrame { aspect-ratio: 4/5; }
