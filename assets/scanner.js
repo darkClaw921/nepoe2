@@ -263,7 +263,7 @@
       /^% (?:увеличение скорости передвижения|increased movement speed)$/,
     ],
   ];
-  function similarLink(found) {
+  function similarLink(found, keepSpace = false) {
     const link = by("scanSimilar"),
       stats = new Map();
     for (const line of found.stats) {
@@ -278,6 +278,13 @@
         stats.set(id, { min, line });
     }
     link.hidden = !stats.size || found.kind === "currency";
+    const pending = reading?.item === found;
+    by("scanFilter").hidden = link.hidden && !pending && !keepSpace;
+    by("scanFilterStatus").textContent = !link.hidden
+      ? ""
+      : pending
+        ? "Читаю свойства для поиска похожих предметов…"
+        : "Не удалось подобрать фильтры по свойствам.";
     if (link.hidden) return;
     by("scanThresholds").textContent = [...stats.values()]
       .map((x) => x.line)
@@ -491,10 +498,12 @@
         "В этой лиге подходящих котировок нет. Проверьте объявления на PoE Trade.";
   }
 
-  let comparison = 0;
+  let comparison = 0,
+    comparedData = null;
   async function compareMarket() {
     if (!current) return;
     hold();
+    comparedData = null;
     const found = current,
       id = ++comparison,
       source = by("scanSource");
@@ -537,6 +546,7 @@
             ? "Для редких вещей сравните свойства на PoE Trade. Ниже цены уникальных предметов."
             : "Цены по группам объявлений. Нажмите на строку, чтобы открыть лоты на PoE Trade.";
         source.append(document.createElement("br"), hint);
+        comparedData = data;
         comparisons(found, data);
       }
     } catch {
@@ -584,6 +594,7 @@
     text.setCustomValidity("");
     current = null;
     comparison++;
+    comparedData = null;
     if (panel.open) panel.close();
     matches.replaceChildren();
     compare.disabled = pin.disabled = true;
@@ -848,7 +859,8 @@
       };
     }
   }
-  function readRegion(box, title) {
+  function readRegion(box, title, canvas) {
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const { area, scale, step, center } = box;
     const half = Math.min(335, Math.max(236, step * 14));
     const x = title ? box.x : Math.max(0, center - half);
@@ -980,6 +992,9 @@
     for (const old of [engine, detailEngine])
       old?.then((w) => w.terminate()).catch(() => {});
     detailBusy = false;
+    const interrupted = reading && panel.open && reading.item === current;
+    reading = null;
+    if (interrupted) similarLink(current, true);
     engine = detailEngine = null;
   }
   function close() {
@@ -1033,36 +1048,60 @@
     return true;
   }
 
-  // Keep the title reader available while a slower pass reads modifiers.
-  // At most one detail job can run. Obsolete frames never queue behind it.
+  // Keep just the newest title's modifier crop while the slower worker is
+  // loading or finishing an older item. Never resample the camera after a tap.
   let detailEngine,
+    reading = null,
     detailBusy = false;
   const nextItem =
     "Нажмите «Аналоги» или наведите камеру на следующий предмет.";
-  async function details(id, shot, box, heading) {
-    if (detailBusy) return;
-    const item = current,
-      rev = revision,
+  function details(id, shot, box, heading) {
+    const job = { id, shot, heading, item: current, rev: revision };
+    if (box) {
+      if (reading?.item === current || changed(shot, sample())) return;
+      job.image = readRegion(box, false, document.createElement("canvas"));
+      reading = job;
+    }
+    if (!detailBusy) readDetails(job);
+  }
+  async function readDetails(job) {
+    const { id, shot, item, image, heading, rev } = job,
       began = performance.now();
-    const stale = () => id !== session || rev !== revision || item !== current;
+    const stale = () =>
+      id !== session ||
+      item !== current ||
+      (rev !== revision && !(pinned && image && revision === rev + 1));
     detailBusy = true;
     try {
       detailEngine ??= ocr();
       const reader = await bounded(detailEngine, 30000);
-      if (stale() || changed(shot, sample())) return;
-      const image = box ? readRegion(box, false) : prepare();
-      const { data } = await bounded(reader.recognize(image), 15000);
-      if (stale() || changed(shot, sample())) return;
+      if (stale() || (!pinned && changed(shot, sample()))) return;
+      const { data } = await bounded(
+        reader.recognize(image || prepare()),
+        15000,
+      );
+      if (stale() || (!pinned && changed(shot, sample()))) return;
       const raw = heading + "\n" + data.text;
       const found = identify(raw);
       const elapsed = performance.now() - began;
-      if (box) {
+      if (image) {
         if (!sameItem(found, item) || !found.exactBase) return;
         if (found.stats.length) {
           record("Прочитаны свойства", elapsed);
-          show(found, raw, item.corrupted !== found.corrupted);
+          const changedPrice = item.corrupted !== found.corrupted;
+          // Keep the item reference so a concurrent price lookup still applies.
+          item.stats = found.stats;
+          item.corrupted = found.corrupted;
+          show(item, raw, changedPrice);
+          if (changedPrice && panel.open) {
+            itemLink(by("scanOffers"), item);
+            if (comparedData) {
+              matches.replaceChildren();
+              comparisons(item, comparedData);
+            }
+          }
         }
-        status.textContent = nextItem;
+        if (!pinned) status.textContent = nextItem;
       } else if (
         found &&
         (found.stats.length ||
@@ -1077,11 +1116,21 @@
     } catch {
       if (!stale()) {
         record("Ошибка чтения свойств");
-        status.textContent =
-          "Не удалось прочитать свойства. Наведите камеру ещё раз.";
+        if (!pinned)
+          status.textContent =
+            "Не удалось прочитать свойства. Наведите камеру ещё раз.";
       }
     } finally {
-      if (id === session) detailBusy = false;
+      if (id === session) {
+        detailBusy = false;
+        if (reading === job) {
+          reading = null;
+          if (panel.open && current === item) similarLink(item, true);
+        } else if (reading) {
+          if (reading.item === current) readDetails(reading);
+          else reading = null;
+        }
+      }
     }
   }
   const adjust = "Поднесите телефон ближе и держите ровно.";
@@ -1118,7 +1167,7 @@
       const box = titleRegion();
       if (box) {
         const { data } = await bounded(
-          worker.recognize(readRegion(box, true)),
+          worker.recognize(readRegion(box, true, canvas)),
           6000,
         );
         if (id !== session || rev !== revision) return;

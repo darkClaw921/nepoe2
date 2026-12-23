@@ -106,7 +106,7 @@ def run():
                 base64.urlsafe_b64encode(zlib.compress(xml)).decode(),
             ]:
                 t.click("#import")
-                t.fill("textarea", raw)
+                t.fill("#body textarea", raw)
                 t.click("dialog .gold")
                 verify()
             t.click("#import")

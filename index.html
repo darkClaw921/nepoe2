@@ -546,10 +546,13 @@
     <div id="scanMarketScroll">
       <div id="scanSelection"></div>
       <a id="scanOffers" target="_blank" rel="noopener noreferrer">Объявления на PoE Trade ↗</a>
-      <a id="scanSimilar" target="_blank" rel="noopener noreferrer" hidden>
-        С такими свойствами или лучше ↗
-        <small id="scanThresholds"></small>
-      </a>
+      <div id="scanFilter" hidden>
+        <a id="scanSimilar" target="_blank" rel="noopener noreferrer" hidden>
+          С такими свойствами или лучше ↗
+          <small id="scanThresholds"></small>
+        </a>
+        <small id="scanFilterStatus" role="status"></small>
+      </div>
       <p id="scanSource"></p>
       <div id="scanMatches" aria-live="polite"></div>
     </div>

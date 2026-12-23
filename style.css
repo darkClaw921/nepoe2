@@ -2105,7 +2105,8 @@ body:has(#scanner:not([hidden])) header > button { display: none; }
 #scanDismiss { width: 44px; height: 44px; margin-right: -8px; font-size: 25px; background: none; border: none; }
 #scanMarketScroll { overflow: auto; overscroll-behavior: contain; padding: 14px 16px; }
 #scanSelection { color: #f4a366; font: 19px Georgia; }
-#scanSimilar { display: block; color: var(--gold); padding: 4px 0 12px; text-decoration: none; }
+#scanFilter { min-height: 56px; padding: 4px 0 12px; }
+#scanSimilar { display: block; color: var(--gold); text-decoration: none; }
 #scanSimilar:hover { text-decoration: underline; }
 #scanMarket #scanThresholds { color: #b9c4ff; }
 #scanSource, #scanMarket small { color: var(--muted); font: 13px/1.4 Arial; }

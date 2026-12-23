@@ -165,7 +165,19 @@ def check(browser, url, offline=False):
     )
     try:
         t.wait_for_function("scanPrice.innerText.includes('0,9 ex')")
+        # Tap as soon as the price appears, before the slower reader catches up.
+        # The pending crop must still belong to the pinned item.
+        t.click("#scanOverlay")
+        t.evaluate("paint('Охотник за головами','Тяжёлый ремень','+55 к силе')")
         t.wait_for_function("scanStats.innerText.includes('22%')")
+        t.wait_for_selector("#scanSimilar")
+        assert "22%" in t.inner_text("#scanThresholds")
+        assert "55" not in t.inner_text("#scanStats")
+        t.evaluate(
+            "paint('Вечная искра','Кристальный фокус','+22% к сопротивлению молнии')"
+        )
+        t.wait_for_timeout(200)
+        t.click("#scanContinue")
         assert "Вечная искра" in t.inner_text("#scanOverlay")
         assert t.evaluate("!scanVideo.paused && camera.active")
         check_comparison(t)
