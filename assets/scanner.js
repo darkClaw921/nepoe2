@@ -99,12 +99,19 @@
     const stats = [];
     for (let line of rows.slice(after, after + 20)) {
       if (/сравнить|compare|инвентарь|inventory/i.test(line)) break;
+      if (
+        /[а-яё]{3}/i.test(raw) &&
+        /[а-яё]{3}/i.test(rows[hit.index]) &&
+        !/[а-яё]{3}/i.test(line)
+      )
+        continue;
       line = line
         .replace(
-          /^\d\s+(?=Энергетический|Требуется|Requires|Energy Shield)/i,
+          /^\d\s+(?=Энергетический|Требуется|Requires|Energy Shield|Фокус)/i,
           "",
         )
         .replace(/^(?:[а-яa-z|*]\s+){1,2}(?=[+\d])/i, "")
+        .replace(/Энергетический шит/i, "Энергетический щит")
         .replace(/^[^а-яёa-z+\d%-]+/i, "")
         .replace(/\s+[а-яa-z|]$/i, "");
       if (
@@ -308,7 +315,7 @@
     quote.replaceChildren();
     text.value = "";
   }
-  function show(found, raw) {
+  function show(found, raw, refresh = true) {
     current = found;
     text.value = raw;
     result.hidden = overlay.hidden = false;
@@ -343,7 +350,7 @@
         "<summary>Свойства по каталогу</summary>" + e(found.item.explicitRu);
       stats.append(details);
     }
-    estimate();
+    if (refresh) estimate();
   }
 
   let engine, library;
@@ -405,7 +412,7 @@
     return tiny.getImageData(0, 0, 128, 96).data;
   }
   function difference(a, b) {
-    if (!a || !b) return Infinity;
+    if (!a || !b) return 0;
     let sum = 0;
     for (let y = 4; y < 44; y++)
       for (let x = 10; x < 54; x++) {
@@ -434,84 +441,172 @@
     return true;
   }
 
-  // The two copper rules around a unique title are wider than its letters.
-  // Locate both, allowing for perspective, and omit the inventory surrounding it.
-  function tooltip(image) {
-    const { width: w, height: h, data: d } = image;
-    const bars = [];
-    for (let y = 0; y < h * 0.72; y++) {
-      let count = 0;
-      for (let x = 360; x < 1080; x += 3) {
-        const i = (y * w + x) * 4;
-        if (d[i] > 150 && d[i] > d[i + 2] + 65 && d[i] > d[i + 1] + 18) count++;
+  // Find the two orange lines of a unique title independently of the backdrop.
+  // A 720px preview is enough to find text. Only its small bounding box goes to OCR.
+  const preview = document.createElement("canvas");
+  const pixels = preview.getContext("2d", { willReadFrequently: true });
+  preview.width = 720;
+  function titleRegion() {
+    const area = crop(),
+      scale = area[2] / 720;
+    const height = Math.round(area[3] / scale);
+    if (preview.height !== height) preview.height = height;
+    pixels.drawImage(video, ...area, 0, 0, 720, height);
+    const width = 360,
+      offset = 180,
+      end = Math.floor(height * 0.8);
+    const d = pixels.getImageData(offset, 0, width, end).data;
+    // A tilted screen spreads a divider over many rows. Find its slope by
+    // projecting just the amber pixels and maximizing horizontal alignment.
+    const points = [];
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 135 && d[i] > d[i + 2] + 55 && d[i] > d[i + 1] + 16)
+        points.push(i >> 2);
+    }
+    if (points.length < 80 || points.length > width * end * 0.4) return;
+    let best = 0,
+      slope = 0;
+    const counts = new Uint16Array(end + 64);
+    for (let angle = -14; angle <= 14; angle++) {
+      counts.fill(0);
+      for (const p of points) {
+        const x = p % width,
+          y = (p / width) | 0;
+        counts[Math.round(y - angle * 0.01 * (x - width / 2)) + 32]++;
       }
-      if (count >= 55) {
-        const last = bars.at(-1);
-        if (last && y - last.end < 8) {
-          last.end = y;
-          last.peak = Math.max(last.peak, count);
-        } else bars.push({ y, end: y, peak: count });
+      let score = 0;
+      for (const n of counts) if (n > 65) score += n * n;
+      if (score > best) {
+        best = score;
+        slope = angle * 0.01;
       }
     }
-    for (const top of bars) {
-      if (top.peak < 85 || top.end - top.y > 28) continue;
-      const bottom = bars.find(
-        (b) =>
-          b.peak >= 82 &&
-          b.y - top.end > 56 &&
-          b.y - top.end < 150 &&
-          b.end - b.y < 20,
+    const left = new Int16Array(end).fill(width),
+      right = new Int16Array(end);
+    counts.fill(0);
+    for (const p of points) {
+      const x = p % width,
+        y = Math.round(((p / width) | 0) - slope * (x - width / 2));
+      if (y < 0 || y >= end) continue;
+      counts[y]++;
+      left[y] = Math.min(left[y], x);
+      right[y] = Math.max(right[y], x);
+    }
+    const bands = [];
+    for (let y = 0; y < end; y++) {
+      if (counts[y] < 9 || counts[y] > width * 0.57 || right[y] - left[y] < 31)
+        continue;
+      const band = bands.at(-1);
+      if (!band || y - band.bottom > 2) {
+        bands.push({ top: y, bottom: y, left: left[y], right: right[y] });
+      } else {
+        band.bottom = y;
+        band.left = Math.min(band.left, left[y]);
+        band.right = Math.max(band.right, right[y]);
+      }
+    }
+    for (const [i, a] of bands.entries()) {
+      const b = bands[i + 1];
+      if (!b || a.bottom - a.top < 4 || b.bottom - b.top < 4) continue;
+      const step = b.top - a.top;
+      if (
+        step < 11 ||
+        step > 43 ||
+        b.top - a.bottom > step * 0.8 ||
+        b.bottom - a.top > step * 2.25
+      )
+        continue;
+      // Ignore the decorative flourishes at the sides of the title.
+      const columns = new Uint16Array(width);
+      for (const p of points) {
+        const x = p % width,
+          y = ((p / width) | 0) - slope * (x - width / 2);
+        if (y >= a.top && y <= b.bottom) columns[x]++;
+      }
+      const words = [];
+      for (let x = 0; x < width; x++) {
+        if (columns[x] < 2) continue;
+        const word = words.at(-1);
+        if (!word || x - word.end > step * 0.9)
+          words.push({ start: x, end: x });
+        else word.end = x;
+      }
+      const line = words.sort((a, b) => b.end - b.start - (a.end - a.start))[0];
+      if (!line || line.end - line.start < 42) continue;
+      const center = offset + (line.start + line.end) / 2;
+      const half = Math.min(
+        240,
+        Math.max(104, (line.end - line.start) / 2 + 20),
       );
-      if (!bottom) continue;
-      const height = bottom.y - top.end;
-      let left = w,
-        right = 0;
-      for (let y = top.end + 5; y < bottom.y - 3; y++)
-        for (let x = 355; x < 1085; x += 2) {
-          const i = (y * w + x) * 4;
-          if (d[i] > 165 && d[i] > d[i + 2] + 85 && d[i] > d[i + 1] + 26) {
-            left = Math.min(left, x);
-            right = Math.max(right, x);
-          }
-        }
-      if (right - left < 70) continue;
-      const center = (left + right) / 2;
-      const begin = top.end + 2,
-        finish = Math.min(h, bottom.end + Math.round(height * 6));
+      const y = Math.max(0, a.top - 4),
+        h = b.bottom - y + 3;
       return {
+        area,
         center,
-        begin,
-        finish,
-        header: bottom.y - 1,
-        half: Math.max(255, (right - left) / 2 + 25),
+        step,
+        scale,
+        slope,
+        x: center - half,
+        y,
+        w: 2 * half,
+        h,
       };
     }
   }
-  function prepare() {
-    const area = crop();
-    canvas.width = 1440;
-    canvas.height = Math.round((canvas.width * area[3]) / area[2]);
-    ctx.drawImage(video, ...area, 0, 0, canvas.width, canvas.height);
+  function readRegion(box, title) {
+    const { area, scale, step, center } = box;
+    const half = Math.min(335, Math.max(236, step * 14));
+    const x = title ? box.x : Math.max(0, center - half);
+    const y = title ? box.y : box.y + box.h + 3;
+    const w = title ? box.w : Math.min(720 - x, 2 * half);
+    const h = title ? box.h : Math.min(preview.height - y, step * 11);
+    const zoom = title ? Math.min(3.3, 40 / step) : Math.min(2, 36 / step);
+    canvas.width = Math.round(w * zoom);
+    canvas.height = Math.round(h * zoom);
+    ctx.setTransform(
+      zoom / scale,
+      (-box.slope * zoom) / scale,
+      0,
+      zoom / scale,
+      -x * zoom,
+      (360 * box.slope - y) * zoom,
+    );
+    ctx.drawImage(video, ...area, 0, 0, area[2], area[3]);
+    ctx.resetTransform();
     const image = ctx.getImageData(0, 0, canvas.width, canvas.height),
       d = image.data;
-    const box = tooltip(image);
+    for (let i = 0; i < d.length; i += 4) {
+      const light = title ? d[i] : Math.max(d[i], d[i + 1], d[i + 2]);
+      d[i] = d[i + 1] = d[i + 2] = (190 - light) * 5;
+    }
+    ctx.putImageData(image, 0, 0);
+    return canvas;
+  }
+  function prepare() {
+    const area = crop();
+    // Keep the fallback bounded too. Ignore side panels and inventory slots.
+    canvas.width = 840;
+    canvas.height = Math.round((canvas.width * area[3]) / area[2]);
+    ctx.drawImage(
+      video,
+      area[0] + area[2] * 0.14,
+      area[1] + area[3] * 0.08,
+      area[2] * 0.72,
+      area[3] * 0.72,
+      0,
+      0,
+      canvas.width,
+      canvas.height,
+    );
+    const image = ctx.getImageData(0, 0, canvas.width, canvas.height),
+      d = image.data;
+
     // Bright coloured letters on a dark tooltip, including blue modifiers.
     for (let i = 0; i < d.length; i += 4) {
       const light = Math.max(d[i], d[i + 1], d[i + 2]);
       d[i] = d[i + 1] = d[i + 2] = (190 - light) * 5;
     }
     ctx.putImageData(image, 0, 0);
-    if (box) {
-      const { center, begin, finish, header, half } = box;
-      ctx.fillStyle = "white";
-      ctx.fillRect(0, 0, canvas.width, begin);
-      ctx.fillRect(0, finish, canvas.width, canvas.height - finish);
-      ctx.fillRect(0, begin, center - half, header - begin);
-      ctx.fillRect(center + half, begin, canvas.width, header - begin);
-      ctx.fillRect(0, header, canvas.width, 9);
-      ctx.fillRect(0, header, Math.max(0, center - 480), finish - header);
-      ctx.fillRect(center + 480, header, canvas.width, finish - header);
-    }
     return canvas;
   }
 
@@ -534,7 +629,7 @@
     stream?.getTracks().forEach((track) => track.stop());
     stream = null;
     video.srcObject = null;
-    canvas.width = 0;
+    canvas.width = preview.height = 0;
     tiny.clearRect(0, 0, thumb.width, thumb.height);
     previous = reference = null;
     busy = false;
@@ -542,9 +637,10 @@
     by("scanPrompt").hidden = false;
     start.textContent = "Включить камеру";
     start.classList.add("gold");
-    const old = engine;
-    engine = null;
-    old?.then((w) => w.terminate()).catch(() => {});
+    for (const old of [engine, detailEngine])
+      old?.then((w) => w.terminate()).catch(() => {});
+    detailBusy = false;
+    engine = detailEngine = null;
   }
   function close() {
     stop();
@@ -552,56 +648,97 @@
     by("scanEdit").open = false;
   }
   const aim = "Наведите рамку на название и свойства предмета.";
-  async function tick(id, worker) {
-    if (id !== session || video.readyState < 2 || !frame.clientWidth) return;
-    const now = performance.now(),
-      shot = sample();
-    const movement = difference(previous, shot);
-    previous = shot;
-    if (movement > 14) stable = 0;
-    else stable++;
-    if (reference && changed(reference, shot)) {
-      reference = null;
-      clear();
-      status.textContent = aim;
-    }
-    if (busy || stable < 2 || now - last < (current?.exactBase ? 2200 : 400))
-      return;
-    busy = true;
-    if (!current) status.textContent = "Читаю характеристики…";
+  // Keep the title reader available while a slower pass reads modifiers.
+  // At most one detail job can run. Obsolete frames never queue behind it.
+  let detailEngine,
+    detailBusy = false;
+  const nextItem = "Наведите камеру на следующий предмет.";
+  async function details(id, shot, box, heading, item) {
+    if (detailBusy) return;
+    detailBusy = true;
     try {
-      const { data } = await bounded(worker.recognize(prepare()), 20000);
-      if (id !== session) return;
-      if (changed(shot, sample())) {
-        status.textContent = aim;
-        return;
-      }
-      const found = identify(data.text);
-      if (
+      detailEngine ??= ocr();
+      const reader = await bounded(detailEngine, 30000);
+      if (id !== session || item !== current || changed(shot, sample())) return;
+      const image = box ? readRegion(box, false) : prepare();
+      const { data } = await bounded(reader.recognize(image), 15000);
+      if (id !== session || item !== current || changed(shot, sample())) return;
+      const raw = heading + "\n" + data.text;
+      const found = identify(raw);
+      if (item) {
+        if (found?.item !== item.item) return;
+        show(found, raw, item.corrupted !== found.corrupted);
+      } else if (
         found &&
         (found.stats.length ||
           found.kind === "currency" ||
           (found.kind === "unique" && found.exactBase))
       ) {
         reference = shot;
-        last = performance.now();
-        if (
-          !current ||
-          current.item !== found.item ||
-          current.exactBase !== found.exactBase ||
-          current.corrupted !== found.corrupted ||
-          current.stats.join() !== found.stats.join()
-        ) {
-          show(found, data.text);
-        }
-        status.textContent = found.exactBase
-          ? "Наведите камеру на следующий предмет."
-          : "Держите обе строки названия в рамке.";
+        show(found, raw);
       } else {
-        clear();
-        reference = null;
-        last = performance.now();
         status.textContent = "Поднесите телефон ближе и держите ровно.";
+        return;
+      }
+      status.textContent = found.exactBase
+        ? nextItem
+        : "Держите обе строки названия в рамке.";
+    } catch {
+      if (id === session && current === item)
+        status.textContent =
+          "Не удалось прочитать свойства. Наведите камеру ещё раз.";
+    } finally {
+      if (id === session) detailBusy = false;
+    }
+  }
+  async function tick(id, worker) {
+    if (id !== session || video.readyState < 2 || !frame.clientWidth) return;
+    const now = performance.now(),
+      shot = sample();
+    const movement = difference(previous, shot);
+    previous = shot;
+    if (movement > 26) stable = 0;
+    else stable++;
+    if (reference && changed(reference, shot)) {
+      reference = null;
+      last = 0;
+      clear();
+      status.textContent = aim;
+    }
+    if (
+      busy ||
+      !stable ||
+      (last && now - last < (current?.exactBase ? 850 : 120))
+    )
+      return;
+    busy = true;
+    last = now;
+    try {
+      const box = titleRegion();
+      if (box) {
+        if (!current) status.textContent = "Читаю название…";
+        const { data } = await bounded(
+          worker.recognize(readRegion(box, true)),
+          6000,
+        );
+        if (id !== session || changed(shot, sample())) return;
+        const found = identify(data.text);
+        if (found?.kind === "unique" && found.exactBase) {
+          reference = shot;
+          if (current?.item !== found.item || !current.exactBase) {
+            show(found, data.text);
+            status.textContent = "Читаю характеристики…";
+          }
+          if (!current.stats.length) details(id, shot, box, data.text, current);
+          return;
+        }
+      }
+      if (stable >= 3 && !detailBusy && (!current || !current.exactBase)) {
+        if (current) {
+          clear();
+          reference = null;
+        }
+        details(id, shot, null, "", null);
       }
     } catch {
       if (id !== session) return;
@@ -628,6 +765,9 @@
     start.classList.remove("gold");
     start.textContent = "Выключить камеру";
     status.textContent = "Разрешите доступ к задней камере.";
+    engine = ocr();
+    const ready = bounded(Promise.all([engine, catalog()]), 60000);
+    ready.catch(() => {});
     try {
       const acquired = await navigator.mediaDevices.getUserMedia({
         audio: false,
@@ -667,11 +807,11 @@
       if (id !== session) return;
       by("scanPrompt").hidden = true;
       status.textContent = "Загружаю распознавание…";
-      engine = ocr();
-      const [worker] = await bounded(Promise.all([engine, catalog()]), 60000);
+      const [worker] = await ready;
       if (id !== session) return;
       status.textContent = aim;
-      timer = setInterval(() => tick(id, worker), 180);
+      tick(id, worker);
+      timer = setInterval(() => tick(id, worker), 90);
     } catch (err) {
       if (id !== session) return;
       const playing = !!stream;

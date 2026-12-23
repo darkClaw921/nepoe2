@@ -90,7 +90,7 @@ def check(browser, url, offline=False):
     )
     try:
         t.wait_for_function("scanPrice.innerText.includes('0,9 ex')")
-        assert "22%" in t.inner_text("#scanStats")
+        t.wait_for_function("scanStats.innerText.includes('22%')")
         assert "Вечная искра" in t.inner_text("#scanOverlay")
         assert t.evaluate("!scanVideo.paused && camera.active")
         t.evaluate("paint('Охотник за головами','Тяжёлый ремень','+55 к силе')")
@@ -99,6 +99,7 @@ def check(browser, url, offline=False):
         )
         t.wait_for_function("scanPrice.innerText.includes('300 div')")
         assert "Охотник за головами" in t.inner_text("#scanOverlay")
+        t.wait_for_function("scanStats.innerText.includes('55')")
         assert "22%" not in t.inner_text("#scanStats")
         assert t.evaluate("options.length===1 && camera.active")
         t.evaluate("paint()")
